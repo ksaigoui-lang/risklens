@@ -12,6 +12,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+from risklens.jpy_returns import resolve_synthetic_history_for_holdings
+from risklens.risk_metrics import (
+    compute_historical_risk_report,
+    historical_risk_to_dict,
+)
 from risklens.shock import (
     ShockCalculationError,
     ShockScenario,
@@ -28,8 +33,31 @@ SHOCK_HTML_PATH = WEB_DIR / "shock.html"
 MAX_REQUEST_BYTES = 1_048_576  # 1 MiB safety limit for local JSON payloads
 
 
+def _build_historical_risk_dict(
+    holdings: Any,
+    *,
+    usdjpy: Any,
+    data_mode: Any,
+    shock_result: Any,
+) -> dict[str, Any]:
+    price_map, fx_history, source_label, proxy_warnings = resolve_synthetic_history_for_holdings(
+        holdings, data_mode
+    )
+    report = compute_historical_risk_report(
+        holdings,
+        price_map,
+        usdjpy_spot=usdjpy,
+        usdjpy_history=fx_history,
+        shock_result=shock_result,
+        history_source_label=source_label,
+        is_synthetic_history=True,
+        extra_warnings=proxy_warnings,
+    )
+    return historical_risk_to_dict(report)
+
+
 def build_initial_payload() -> dict[str, Any]:
-    """Build initial synthetic demo state with all shocks set to 0%."""
+    """Build initial synthetic demo state with all shocks set to 0% and Stage 2 risk estimates."""
     demo = get_demo_portfolio()
     initial_scenario = ShockScenario(
         us_equity_shock=0.0,
@@ -44,9 +72,16 @@ def build_initial_payload() -> dict[str, Any]:
         data_mode=demo["data_mode"],
         valuation_as_of=demo["valuation_as_of"],
     )
+    hist_dict = _build_historical_risk_dict(
+        demo["holdings"],
+        usdjpy=demo["usdjpy"],
+        data_mode=demo["data_mode"],
+        shock_result=result,
+    )
     return {
         "presets": presets_to_list(),
         "initial_result": result_to_dict(result),
+        "historical_risk": hist_dict,
     }
 
 
@@ -132,6 +167,12 @@ class ShockRequestHandler(BaseHTTPRequestHandler):
                 data_mode=data_mode,
                 valuation_as_of=as_of,
             )
+            hist_dict = _build_historical_risk_dict(
+                holdings,
+                usdjpy=usdjpy,
+                data_mode=data_mode,
+                shock_result=result,
+            )
         except ShockCalculationError as exc:
             self._send_json(
                 HTTPStatus.BAD_REQUEST,
@@ -139,7 +180,9 @@ class ShockRequestHandler(BaseHTTPRequestHandler):
             )
             return
 
-        self._send_json(HTTPStatus.OK, result_to_dict(result))
+        body = result_to_dict(result)
+        body["historical_risk"] = hist_dict
+        self._send_json(HTTPStatus.OK, body)
 
 
 def create_server(host: str = "127.0.0.1", port: int = 8765) -> ThreadingHTTPServer:

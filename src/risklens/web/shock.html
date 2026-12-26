@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>RiskLens 段階1｜ショック試算（円建て要因分解）</title>
+  <title>RiskLens 段階2｜ショック試算・VaR・ES・リスク寄与度</title>
   <style>
     :root {
       --bg: #f4f6f9;
@@ -18,6 +18,10 @@
       --assump-border: #d97706;
       --assump-badge-bg: #fef3c7;
       --assump-badge-fg: #92400e;
+      --hist-bg: #f5f9ff;
+      --hist-border: #2563eb;
+      --hist-badge-bg: #dbeafe;
+      --hist-badge-fg: #1e40af;
       --demo-bg: #fff7ed;
       --demo-border: #ea580c;
       --demo-fg: #9a3412;
@@ -27,6 +31,9 @@
       --loss: #b91c1c;
       --gain: #047857;
       --zero: #475569;
+      --warn-bg: #fefce8;
+      --warn-border: #ca8a04;
+      --warn-fg: #854d0e;
       --error-bg: #fef2f2;
       --error-border: #dc2626;
       --error-fg: #991b1b;
@@ -50,7 +57,7 @@
     .container {
       max-width: 1120px;
       margin: 0 auto;
-      padding: 16px 16px 40px;
+      padding: 16px 16px 44px;
     }
 
     /* Header & Mode Banner */
@@ -69,13 +76,13 @@
 
     h1 {
       margin: 0;
-      font-size: 1.35rem;
+      font-size: 1.32rem;
       letter-spacing: -0.01em;
     }
 
     .subtitle {
       margin: 0;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       color: var(--muted);
     }
 
@@ -110,6 +117,18 @@
       background: var(--assump-badge-bg);
       color: var(--assump-badge-fg);
       border: 1px dashed var(--assump-border);
+    }
+
+    .badge-hist {
+      background: var(--hist-badge-bg);
+      color: var(--hist-badge-fg);
+      border: 1px solid var(--hist-border);
+    }
+
+    .badge-warn {
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+      border: 1px solid var(--warn-border);
     }
 
     .badge-demo {
@@ -183,7 +202,7 @@
       display: block;
     }
 
-    /* Section Cards: Distinct Fact vs Assumption Styling */
+    /* Section Cards: Three Distinct Tones (Fact vs Assumption vs Historical Estimate) */
     .card {
       border-radius: var(--radius);
       padding: 16px;
@@ -200,6 +219,12 @@
       background: var(--assump-bg);
       border: 1.5px dashed var(--assump-border);
       border-left: 5px solid var(--assump-border);
+    }
+
+    .tone-historical {
+      background: var(--hist-bg);
+      border: 1.5px solid #93c5fd;
+      border-left: 5px solid var(--hist-border);
     }
 
     .card-header {
@@ -219,6 +244,22 @@
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
+    }
+
+    .section-divider {
+      margin: 22px 0 12px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: #e0ecff;
+      border-left: 5px solid var(--hist-border);
+      color: #1e3a8a;
+      font-size: 0.92rem;
+      font-weight: 800;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
     }
 
     /* Top Section: Summary Grid */
@@ -242,7 +283,7 @@
     .kpi-box {
       padding: 10px 12px;
       border-radius: 8px;
-      background: rgba(255, 255, 255, 0.8);
+      background: rgba(255, 255, 255, 0.9);
       border: 1px solid #e2e8f0;
     }
 
@@ -305,6 +346,121 @@
     .num-gain { color: var(--gain); }
     .num-zero { color: var(--zero); }
     .num-na { color: var(--error-fg); }
+
+    /* Historical Metric Cards (Stage 2) */
+    .hist-meta-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .hist-meta-item {
+      background: #ffffff;
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .hist-meta-item .kpi-label {
+      font-size: 0.72rem;
+    }
+
+    .hist-meta-item .kpi-sub {
+      font-size: 0.84rem;
+      color: var(--text);
+    }
+
+    .warn-box {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-fg);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 0.82rem;
+      margin-bottom: 12px;
+    }
+
+    .warn-box ul {
+      margin: 4px 0 0;
+      padding-left: 18px;
+    }
+
+    .hist-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .hist-metric-card {
+      background: #ffffff;
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .hist-metric-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .hist-metric-title {
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: #1e3a8a;
+    }
+
+    .hist-metric-num {
+      font-size: 1.45rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+    }
+
+    .hist-metric-sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .explain-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 0.78rem;
+      color: #334155;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .explain-row strong {
+      color: #0f172a;
+      display: inline-block;
+      margin-right: 4px;
+    }
+
+    .explain-limit strong {
+      color: #9a3412;
+    }
+
+    .rank-contrast-note {
+      background: #eff6ff;
+      border: 1px solid #93c5fd;
+      color: #1e3a8a;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 0.82rem;
+      margin-bottom: 10px;
+    }
 
     /* Form Controls */
     .fx-input-row {
@@ -425,7 +581,7 @@
       gap: 8px;
     }
 
-    /* Middle Section: Breakdown Table (Desktop) & Cards (Mobile) */
+    /* Tables (Desktop) & Cards (Mobile) */
     .desktop-table-wrap {
       width: 100%;
       overflow-x: auto;
@@ -434,21 +590,24 @@
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
+      background: #ffffff;
+      border-radius: 8px;
+      overflow: hidden;
     }
 
     th, td {
-      padding: 10px 8px;
+      padding: 9px 8px;
       border-bottom: 1px solid #e2e8f0;
       text-align: left;
       vertical-align: middle;
     }
 
     th {
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       color: var(--muted);
       font-weight: 700;
-      background: rgba(248, 250, 252, 0.9);
+      background: #f8fafc;
       white-space: nowrap;
     }
 
@@ -463,6 +622,13 @@
       border-top: 2px solid #94a3b8;
       border-bottom: none;
       background: rgba(254, 243, 199, 0.35);
+    }
+
+    tr.hist-total-row td {
+      font-weight: 800;
+      border-top: 2px solid #60a5fa;
+      border-bottom: none;
+      background: rgba(219, 234, 254, 0.45);
     }
 
     .native-sub {
@@ -489,6 +655,11 @@
       background: #fffbeb;
     }
 
+    .holding-card.hist-total-card {
+      border: 2px solid var(--hist-border);
+      background: #eff6ff;
+    }
+
     .holding-card-head {
       display: flex;
       justify-content: space-between;
@@ -499,14 +670,15 @@
 
     .holding-card-name {
       font-weight: 700;
-      font-size: 0.94rem;
+      font-size: 0.92rem;
     }
 
     .holding-card-pnl {
       text-align: right;
       font-weight: 800;
-      font-size: 1rem;
+      font-size: 0.98rem;
       font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
     }
 
     .holding-card-grid {
@@ -624,11 +796,13 @@
       }
 
       h1 {
-        font-size: 1.15rem;
+        font-size: 1.12rem;
       }
 
       .top-grid,
-      .bottom-grid {
+      .bottom-grid,
+      .hist-kpi-grid,
+      .hist-meta-strip {
         grid-template-columns: 1fr;
       }
 
@@ -693,12 +867,13 @@
   <div class="container">
     <header>
       <div class="title-row">
-        <h1>RiskLens｜日米株ショック試算（円建て要因分解）</h1>
-        <p class="subtitle">段階1：ローカルPython計算・画面は表示専用</p>
+        <h1>RiskLens｜日米株リスク分析（ショック試算・VaR/ES・リスク寄与度）</h1>
+        <p class="subtitle">段階1〜2：ローカルPython計算（gs_quant非依存）・画面は表示専用</p>
       </div>
       <div class="legend-bar" aria-label="表示区分の凡例">
-        <span><span class="badge badge-fact">事実・基準値</span> 実線枠＝基準時点の評価・入力データ</span>
-        <span><span class="badge badge-assump">仮定・試算</span> 点線枠＝指定ショックに基づく試算結果（実績ではありません）</span>
+        <span><span class="badge badge-fact">事実・基準値</span> 実線スレート＝基準時点の評価・入力</span>
+        <span><span class="badge badge-assump">仮定・ショック試算</span> 点線アンバー＝指定ショックの仮想試算</span>
+        <span><span class="badge badge-hist">過去データに基づく推定</span> 実線ブルー＝現在比率を過去に当てた仮想推定</span>
       </div>
     </header>
 
@@ -823,14 +998,13 @@
       </div>
     </section>
 
-    <!-- MIDDLE SECTION: Per-Holding Breakdown -->
-    <section class="card tone-assumption" aria-label="中段：銘柄別の要因分解">
+    <!-- MIDDLE SECTION: Per-Holding Shock Breakdown -->
+    <section class="card tone-assumption" aria-label="中段：銘柄別のショック要因分解">
       <div class="card-header">
         <h2 class="card-title">銘柄別の要因分解（円建て） <span class="badge badge-assump">仮定に基づく試算</span></h2>
         <span class="subtitle">米株：(1+現地株)×(1+為替)-1 を現地株・為替・交差項に分解</span>
       </div>
 
-      <!-- Desktop Table -->
       <div class="desktop-table-wrap">
         <table id="breakdownTable">
           <thead>
@@ -847,8 +1021,6 @@
           <tbody id="breakdownTbody"></tbody>
         </table>
       </div>
-
-      <!-- Mobile Card View (No horizontal overflow at 390px) -->
       <div id="breakdownMobileCards" class="mobile-cards"></div>
     </section>
 
@@ -876,11 +1048,174 @@
       </div>
     </section>
 
+    <!-- STAGE 2 SECTION: Historical Risk Estimates (Visually Distinct Blue Tone) -->
+    <div class="section-divider" aria-label="過去データに基づく推定セクション">
+      <span>過去データに基づく推定（VaR・ES・リスク寄与度・最大DD・仮定感度）</span>
+      <span class="badge badge-hist">定数ウェイト仮想試算（ショック仮定・口座実績とは別区分）</span>
+    </div>
+
+    <!-- 2A: VaR / ES / Max Drawdown -->
+    <section class="card tone-historical" id="historicalVarSection" aria-label="1日ヒストリカルVaR・ES・最大ドローダウン">
+      <div class="card-header">
+        <h2 class="card-title">1日ヒストリカル VaR・ES・最大ドローダウン <span class="badge badge-hist">過去データに基づく推定</span></h2>
+      </div>
+
+      <div class="hist-meta-strip">
+        <div class="hist-meta-item">
+          <div class="kpi-label">対象期間・共通観測数</div>
+          <div class="kpi-sub" id="histPeriodObs">—</div>
+        </div>
+        <div class="hist-meta-item">
+          <div class="kpi-label">欠損日処理（事前アライン・0埋めなし）</div>
+          <div class="kpi-sub" id="histMissingInfo">—</div>
+        </div>
+        <div class="hist-meta-item">
+          <div class="kpi-label">系列の性質（実績との区別）</div>
+          <div class="kpi-sub" id="histSeriesNature">—</div>
+        </div>
+      </div>
+
+      <div id="histWarningsBox" class="warn-box" style="display: none;">
+        <strong>推定に関する注意・警告：</strong>
+        <ul id="histWarningsList"></ul>
+      </div>
+
+      <div class="hist-kpi-grid">
+        <!-- 95% VaR -->
+        <div class="hist-metric-card" id="cardVar95">
+          <div class="hist-metric-head">
+            <span class="hist-metric-title">1日 95% ヒストリカル VaR（損失を正）</span>
+            <span class="badge badge-hist" id="badgeVar95Tail">—</span>
+          </div>
+          <div class="hist-metric-num num-loss" id="valVar95Jpy">—</div>
+          <div class="hist-metric-sub" id="valVar95Rate">—</div>
+          <div class="explain-box">
+            <div class="explain-row"><strong>一言での意味:</strong><span id="meanVar95">—</span></div>
+            <div class="explain-row"><strong>計算条件:</strong><span id="condVar95">—</span></div>
+            <div class="explain-row explain-limit"><strong>言えないこと:</strong><span id="limitVar95">—</span></div>
+          </div>
+        </div>
+
+        <!-- 95% ES -->
+        <div class="hist-metric-card" id="cardEs95">
+          <div class="hist-metric-head">
+            <span class="hist-metric-title">1日 95% ES（期待ショートフォール）</span>
+            <span class="badge badge-hist" id="badgeEs95Tail">—</span>
+          </div>
+          <div class="hist-metric-num num-loss" id="valEs95Jpy">—</div>
+          <div class="hist-metric-sub" id="valEs95Rate">—</div>
+          <div class="explain-box">
+            <div class="explain-row"><strong>一言での意味:</strong><span id="meanEs95">—</span></div>
+            <div class="explain-row"><strong>計算条件:</strong><span id="condEs95">—</span></div>
+            <div class="explain-row explain-limit"><strong>言えないこと:</strong><span id="limitEs95">—</span></div>
+          </div>
+        </div>
+
+        <!-- 99% VaR / ES Reference with Thin Sample Warning -->
+        <div class="hist-metric-card" id="cardVar99">
+          <div class="hist-metric-head">
+            <span class="hist-metric-title">1日 99% VaR / ES（参考）</span>
+            <span class="badge badge-warn" id="badgeVar99Warn">—</span>
+          </div>
+          <div class="hist-metric-num num-loss" id="valVar99Jpy">—</div>
+          <div class="hist-metric-sub" id="valEs99Jpy">—</div>
+          <div class="explain-box">
+            <div class="explain-row"><strong>一言での意味:</strong><span id="meanVar99">—</span></div>
+            <div class="explain-row"><strong>計算条件:</strong><span id="condVar99">—</span></div>
+            <div class="explain-row explain-limit"><strong>言えないこと:</strong><span id="limitVar99">—</span></div>
+          </div>
+        </div>
+
+        <!-- Window-Contained Max Drawdown -->
+        <div class="hist-metric-card" id="cardMdd">
+          <div class="hist-metric-head">
+            <span class="hist-metric-title">窓内完結型 最大ドローダウン（仮想資産曲線）</span>
+            <span class="badge badge-hist">独自実装</span>
+          </div>
+          <div class="hist-metric-num num-loss" id="valMddFull">—</div>
+          <div class="hist-metric-sub" id="valMddDetail">—</div>
+          <div class="explain-box">
+            <div class="explain-row"><strong>一言での意味:</strong><span id="meanMdd">—</span></div>
+            <div class="explain-row"><strong>計算条件:</strong><span id="condMdd">—</span></div>
+            <div class="explain-row explain-limit"><strong>言えないこと:</strong><span id="limitMdd">—</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2B: Risk Contribution (Covariance-based, distinct from shock loss ranking) -->
+    <section class="card tone-historical" id="riskContributionSection" aria-label="銘柄別リスク寄与度">
+      <div class="card-header">
+        <h2 class="card-title">銘柄別リスク寄与度（過去共分散） <span class="badge badge-hist">過去データに基づく推定</span></h2>
+        <span class="subtitle" id="rcPortfolioVolSummary">—</span>
+      </div>
+
+      <div class="rank-contrast-note">
+        <strong>順位の違いに注意：</strong>ここでの「リスク寄与順位」は過去の円建てリターン共分散に基づく値動きへの寄与順であり、上段の「ショック試算（仮定シナリオ）」における損失額順位とは別概念です。負の寄与は全体リスクを抑える分散効果を表します。
+      </div>
+
+      <div id="rcUndefinedBanner" class="warn-box" style="display: none;"></div>
+
+      <div class="desktop-table-wrap">
+        <table id="riskContribTable">
+          <thead>
+            <tr>
+              <th>銘柄・区分</th>
+              <th class="num">保有比率</th>
+              <th class="num">リスク寄与率</th>
+              <th class="num">1日寄与ボラ（円）</th>
+              <th class="num">リスク寄与順位（過去）</th>
+              <th class="num">ショック損失順位（仮定）</th>
+            </tr>
+          </thead>
+          <tbody id="riskContribTbody"></tbody>
+        </table>
+      </div>
+      <div id="riskContribMobileCards" class="mobile-cards"></div>
+
+      <div class="explain-box" style="margin-top: 10px;">
+        <div class="explain-row"><strong>一言での意味:</strong><span id="meanRc">—</span></div>
+        <div class="explain-row"><strong>計算条件:</strong><span id="condRc">—</span></div>
+        <div class="explain-row explain-limit"><strong>言えないこと:</strong><span id="limitRc">—</span></div>
+      </div>
+    </section>
+
+    <!-- 2C: Assumption Sensitivity Comparison Table (Reserve Queue #5) -->
+    <section class="card tone-historical" id="sensitivitySection" aria-label="仮定感度比較（1日95% VaRの変化）">
+      <div class="card-header">
+        <h2 class="card-title">仮定感度比較：前提を変えると 1日95% VaR はいくら動くか <span class="badge badge-hist">過去データに基づく推定</span></h2>
+      </div>
+
+      <div class="desktop-table-wrap">
+        <table id="sensitivityTable">
+          <thead>
+            <tr>
+              <th>比較軸</th>
+              <th>仮定条件</th>
+              <th class="num">観測数</th>
+              <th class="num">1日 95% VaR</th>
+              <th class="num">1日 95% ES</th>
+              <th class="num">基準比 差額</th>
+              <th>注記</th>
+            </tr>
+          </thead>
+          <tbody id="sensitivityTbody"></tbody>
+        </table>
+      </div>
+      <div id="sensitivityMobileCards" class="mobile-cards"></div>
+
+      <div class="explain-box" style="margin-top: 10px;">
+        <div class="explain-row"><strong>一言での意味:</strong><span id="meanSens">—</span></div>
+        <div class="explain-row"><strong>計算条件:</strong><span id="condSens">—</span></div>
+        <div class="explain-row explain-limit"><strong>言えないこと:</strong><span id="limitSens">—</span></div>
+      </div>
+    </section>
+
     <!-- BOTTOM SECTION: Assumptions, Excluded Factors, Data Source -->
     <section class="bottom-grid" aria-label="下段：仮定・除外した要因とデータ元">
       <div class="card tone-assumption">
         <div class="card-header">
-          <h2 class="card-title">仮定と除外した要因 <span class="badge badge-assump">試算の前提・限界</span></h2>
+          <h2 class="card-title">ショック試算の仮定と除外した要因 <span class="badge badge-assump">試算の前提・限界</span></h2>
         </div>
         <p class="subhead">本試算の計算仮定</p>
         <ul id="assumptionsList" class="info-list"></ul>
@@ -895,12 +1230,14 @@
         <dl class="meta-dl">
           <dt>現在のデータ区分</dt>
           <dd id="metaDataMode">—</dd>
-          <dt>データ元</dt>
+          <dt>保有データ元</dt>
           <dd id="metaDataSource">—</dd>
+          <dt>過去価格履歴データ元（段階2）</dt>
+          <dd id="metaHistorySource">—</dd>
           <dt>評価日時</dt>
           <dd id="metaValuationAsOf">—</dd>
           <dt>計算エンジン・通信</dt>
-          <dd>ローカル Python（<code>src/risklens/shock.py</code>、<code>gs_quant</code> 非依存）で計算。外部公開・外部API接続・注文機能なし。入力した実保有額はリポジトリに保存されません。</dd>
+          <dd>ローカル Python（<code>src/risklens/shock.py</code>・<code>jpy_returns.py</code>・<code>risk_metrics.py</code>、<code>gs_quant</code> 非依存）で計算。外部公開・外部API接続・注文機能なし。入力した実保有額はリポジトリに保存されません。</dd>
         </dl>
       </div>
     </section>
@@ -965,7 +1302,49 @@
         excludedFactorsList: document.getElementById("excludedFactorsList"),
         metaDataMode: document.getElementById("metaDataMode"),
         metaDataSource: document.getElementById("metaDataSource"),
+        metaHistorySource: document.getElementById("metaHistorySource"),
         metaValuationAsOf: document.getElementById("metaValuationAsOf"),
+        // Stage 2 elements
+        histPeriodObs: document.getElementById("histPeriodObs"),
+        histMissingInfo: document.getElementById("histMissingInfo"),
+        histSeriesNature: document.getElementById("histSeriesNature"),
+        histWarningsBox: document.getElementById("histWarningsBox"),
+        histWarningsList: document.getElementById("histWarningsList"),
+        badgeVar95Tail: document.getElementById("badgeVar95Tail"),
+        valVar95Jpy: document.getElementById("valVar95Jpy"),
+        valVar95Rate: document.getElementById("valVar95Rate"),
+        meanVar95: document.getElementById("meanVar95"),
+        condVar95: document.getElementById("condVar95"),
+        limitVar95: document.getElementById("limitVar95"),
+        badgeEs95Tail: document.getElementById("badgeEs95Tail"),
+        valEs95Jpy: document.getElementById("valEs95Jpy"),
+        valEs95Rate: document.getElementById("valEs95Rate"),
+        meanEs95: document.getElementById("meanEs95"),
+        condEs95: document.getElementById("condEs95"),
+        limitEs95: document.getElementById("limitEs95"),
+        badgeVar99Warn: document.getElementById("badgeVar99Warn"),
+        valVar99Jpy: document.getElementById("valVar99Jpy"),
+        valEs99Jpy: document.getElementById("valEs99Jpy"),
+        meanVar99: document.getElementById("meanVar99"),
+        condVar99: document.getElementById("condVar99"),
+        limitVar99: document.getElementById("limitVar99"),
+        valMddFull: document.getElementById("valMddFull"),
+        valMddDetail: document.getElementById("valMddDetail"),
+        meanMdd: document.getElementById("meanMdd"),
+        condMdd: document.getElementById("condMdd"),
+        limitMdd: document.getElementById("limitMdd"),
+        rcPortfolioVolSummary: document.getElementById("rcPortfolioVolSummary"),
+        rcUndefinedBanner: document.getElementById("rcUndefinedBanner"),
+        riskContribTbody: document.getElementById("riskContribTbody"),
+        riskContribMobileCards: document.getElementById("riskContribMobileCards"),
+        meanRc: document.getElementById("meanRc"),
+        condRc: document.getElementById("condRc"),
+        limitRc: document.getElementById("limitRc"),
+        sensitivityTbody: document.getElementById("sensitivityTbody"),
+        sensitivityMobileCards: document.getElementById("sensitivityMobileCards"),
+        meanSens: document.getElementById("meanSens"),
+        condSens: document.getElementById("condSens"),
+        limitSens: document.getElementById("limitSens"),
       };
 
       const jpyFormatter = new Intl.NumberFormat("ja-JP", { maximumFractionDigits: 0 });
@@ -1012,12 +1391,11 @@
           .replace(/'/g, "&#39;");
       }
 
-      // Convert user % input string to decimal number for Python API; empty string -> null (never filled with 0!)
       function parsePercentInputToDecimal(rawValue) {
         const trimmed = String(rawValue ?? "").trim();
         if (trimmed === "") return null;
         const num = Number(trimmed);
-        if (!Number.isFinite(num)) return trimmed; // Let Python reject invalid input
+        if (!Number.isFinite(num)) return trimmed;
         return Number((num / 100).toPrecision(12));
       }
 
@@ -1028,10 +1406,25 @@
         return Number.isFinite(num) ? num : trimmed;
       }
 
+      function clearHistoricalDisplaysForError() {
+        el.valVar95Jpy.textContent = "算出不可";
+        el.valVar95Rate.textContent = "—";
+        el.valEs95Jpy.textContent = "算出不可";
+        el.valEs95Rate.textContent = "—";
+        el.valVar99Jpy.textContent = "算出不可";
+        el.valEs99Jpy.textContent = "—";
+        el.valMddFull.textContent = "算出不可";
+        el.valMddDetail.textContent = "—";
+        el.rcPortfolioVolSummary.textContent = "算出不可";
+        el.riskContribTbody.innerHTML = '<tr><td colspan="6" class="num-na">算出不可：入力エラーを解消してください</td></tr>';
+        el.riskContribMobileCards.innerHTML = '<div class="holding-card num-na">算出不可：入力エラーを解消してください</div>';
+        el.sensitivityTbody.innerHTML = '<tr><td colspan="7" class="num-na">算出不可：入力エラーを解消してください</td></tr>';
+        el.sensitivityMobileCards.innerHTML = '<div class="holding-card num-na">算出不可：入力エラーを解消してください</div>';
+      }
+
       function showError(message) {
         el.errorMessage.textContent = message;
         el.errorBanner.classList.add("visible");
-        // Explicitly clear simulated outputs so stale or zero values are never mistaken for valid results
         el.summaryBaseTotal.textContent = "算出不可";
         el.summaryTotalPnl.textContent = "算出不可";
         el.summaryTotalPnl.className = "kpi-value num-na";
@@ -1045,6 +1438,7 @@
         el.summaryCrossPnl.className = "chip-value num-na";
         el.breakdownTbody.innerHTML = '<tr><td colspan="7" class="num-na">算出不可：入力エラーを解消してください（欠損値は0で補完しません）</td></tr>';
         el.breakdownMobileCards.innerHTML = '<div class="holding-card num-na">算出不可：入力エラーを解消してください（欠損値は0で補完しません）</div>';
+        clearHistoricalDisplaysForError();
       }
 
       function clearError() {
@@ -1106,7 +1500,205 @@
         });
       }
 
-      function renderResult(data) {
+      function renderHistoricalRisk(hr) {
+        if (!hr) {
+          clearHistoricalDisplaysForError();
+          return;
+        }
+        const meta = hr.series_meta;
+        const v95 = hr.var_es_95;
+        const v99 = hr.var_es_99;
+        const rc = hr.risk_contribution;
+        const mdd = hr.max_drawdown;
+        const sens = hr.sensitivity;
+
+        el.histPeriodObs.textContent = meta.start_date + " 〜 " + meta.end_date + "（" + meta.n_observations + "営業日）";
+        el.histMissingInfo.textContent = "非対称欠損 " + meta.dropped_missing_days + "日を事前除外（全" + meta.raw_calendar_days + "日→共通" + (meta.raw_calendar_days - meta.dropped_missing_days) + "日）";
+        el.histSeriesNature.textContent = meta.series_nature_label;
+        el.metaHistorySource.textContent = meta.history_source_label;
+
+        // Collect all warnings cleanly
+        const allWarns = [].concat(meta.warnings || [], v95.warnings || [], v99.warnings || [], mdd.warnings || []);
+        if (allWarns.length > 0) {
+          el.histWarningsList.innerHTML = allWarns.map((w) => "<li>" + escapeHtml(w) + "</li>").join("");
+          el.histWarningsBox.style.display = "block";
+        } else {
+          el.histWarningsBox.style.display = "none";
+        }
+
+        // 95% VaR & ES
+        el.badgeVar95Tail.textContent = "観測 " + v95.n_observations + "日";
+        el.valVar95Jpy.textContent = formatJpy(v95.var_jpy, false);
+        el.valVar95Rate.textContent = "基準総額比：" + formatPercent(v95.var_rate, false) + "（損失を正）";
+        el.meanVar95.textContent = v95.meaning_var;
+        el.condVar95.textContent = v95.conditions;
+        el.limitVar95.textContent = v95.limitations_var;
+
+        el.badgeEs95Tail.textContent = "最悪 " + v95.tail_obs_count.toFixed(1) + "件相当";
+        el.valEs95Jpy.textContent = formatJpy(v95.es_jpy, false);
+        el.valEs95Rate.textContent = "基準総額比：" + formatPercent(v95.es_rate, false) + "（ES ≧ VaR）";
+        el.meanEs95.textContent = v95.meaning_es;
+        el.condEs95.textContent = v95.conditions;
+        el.limitEs95.textContent = v95.limitations_es;
+
+        // 99% VaR / ES Reference
+        el.badgeVar99Warn.textContent = v99.is_thin_sample
+          ? "⚠ サンプル薄（" + v99.tail_obs_count.toFixed(1) + "件相当）"
+          : "最悪 " + v99.tail_obs_count.toFixed(1) + "件相当";
+        el.valVar99Jpy.textContent = "VaR " + formatJpy(v99.var_jpy, false) + "（" + formatPercent(v99.var_rate, false) + "）";
+        el.valEs99Jpy.textContent = "99% ES：" + formatJpy(v99.es_jpy, false) + "（" + formatPercent(v99.es_rate, false) + "）";
+        el.meanVar99.textContent = v99.meaning;
+        el.condVar99.textContent = v99.conditions;
+        el.limitVar99.textContent = v99.limitations;
+
+        // Window-contained Max Drawdown
+        el.valMddFull.textContent = formatPercent(mdd.full_period_mdd_rate, false) + "（約 " + formatJpy(-mdd.full_period_mdd_jpy_approx, false) + "）";
+        const rollStr = mdd.rolling_worst_mdd_rate !== null
+          ? " ／ " + mdd.rolling_window_days + "日窓最悪 " + formatPercent(mdd.rolling_worst_mdd_rate, false) + "（最新 " + formatPercent(mdd.rolling_latest_mdd_rate, false) + "）"
+          : "";
+        el.valMddDetail.textContent = "全期間ピーク " + mdd.full_peak_date + " → ボトム " + mdd.full_trough_date + rollStr;
+        el.meanMdd.textContent = mdd.meaning;
+        el.condMdd.textContent = mdd.conditions;
+        el.limitMdd.textContent = mdd.limitations;
+
+        // Risk Contribution
+        el.meanRc.textContent = rc.meaning;
+        el.condRc.textContent = rc.conditions;
+        el.limitRc.textContent = rc.limitations;
+
+        if (!rc.is_defined) {
+          el.rcPortfolioVolSummary.textContent = "未定義（全体分散ゼロ）";
+          el.rcUndefinedBanner.innerHTML = "<strong>未定義：</strong>" + escapeHtml(rc.undefined_reason || "全体分散が0のためリスク寄与率を算出できません。");
+          el.rcUndefinedBanner.style.display = "block";
+        } else {
+          el.rcPortfolioVolSummary.textContent =
+            "全体1日ボラ " + formatJpy(rc.portfolio_vol_daily_jpy, false) +
+            "（年率 " + formatPercent(rc.portfolio_vol_annualized, false) + "）";
+          if (rc.warnings && rc.warnings.length > 0) {
+            el.rcUndefinedBanner.innerHTML = rc.warnings.map((w) => escapeHtml(w)).join("<br>");
+            el.rcUndefinedBanner.style.display = "block";
+          } else {
+            el.rcUndefinedBanner.style.display = "none";
+          }
+        }
+
+        const rcRows = rc.holdings.map((h) => {
+          const acMeta = ASSET_CLASS_META[h.asset_class] || ASSET_CLASS_META.jp_equity;
+          const shareStr = h.risk_contribution_share === null ? "未定義" : formatPercent(h.risk_contribution_share, h.risk_contribution_share < 0);
+          const shareClass = h.risk_contribution_share === null
+            ? "num-na"
+            : (h.risk_contribution_share < -1e-9 ? "num-gain" : "");
+          const negTag = h.risk_contribution_share !== null && h.risk_contribution_share < -1e-9
+            ? '<span class="native-sub num-gain">分散効果（負の寄与）</span>'
+            : "";
+          const compStr = h.component_vol_daily_jpy === null ? "未定義" : formatJpy(h.component_vol_daily_jpy, false);
+          const riskRankStr = h.risk_rank === null ? "未定義" : (h.risk_rank + "位");
+          const shockRankStr = h.shock_loss_rank === null ? "—" : (h.shock_loss_rank + "位");
+          return (
+            "<tr>" +
+              "<td><strong>" + escapeHtml(h.name) + "</strong><br><span class=\"badge " + acMeta.badgeClass + "\">" + escapeHtml(acMeta.label) + "</span></td>" +
+              '<td class="num">' + formatPercent(h.weight, false) + "</td>" +
+              '<td class="num ' + shareClass + '"><strong>' + shareStr + "</strong>" + negTag + "</td>" +
+              '<td class="num">' + compStr + "</td>" +
+              '<td class="num">' + riskRankStr + "</td>" +
+              '<td class="num">' + shockRankStr + "</td>" +
+            "</tr>"
+          );
+        });
+
+        rcRows.push(
+          '<tr class="hist-total-row">' +
+            "<td>ポートフォリオ合計</td>" +
+            '<td class="num">100.00%</td>' +
+            '<td class="num">' + (rc.total_contribution_share === null ? "未定義" : formatPercent(rc.total_contribution_share, false)) + "</td>" +
+            '<td class="num">' + (rc.is_defined ? formatJpy(rc.portfolio_vol_daily_jpy, false) : "未定義") + "</td>" +
+            '<td class="num">—</td>' +
+            '<td class="num">—</td>' +
+          "</tr>"
+        );
+        el.riskContribTbody.innerHTML = rcRows.join("");
+
+        const rcCards = rc.holdings.map((h) => {
+          const acMeta = ASSET_CLASS_META[h.asset_class] || ASSET_CLASS_META.jp_equity;
+          const shareStr = h.risk_contribution_share === null ? "未定義" : formatPercent(h.risk_contribution_share, h.risk_contribution_share < 0);
+          const shareClass = h.risk_contribution_share === null
+            ? "num-na"
+            : (h.risk_contribution_share < -1e-9 ? "num-gain" : "");
+          const riskRankStr = h.risk_rank === null ? "未定義" : (h.risk_rank + "位");
+          const shockRankStr = h.shock_loss_rank === null ? "—" : (h.shock_loss_rank + "位");
+          return (
+            '<div class="holding-card">' +
+              '<div class="holding-card-head">' +
+                '<div><div class="holding-card-name">' + escapeHtml(h.name) + '</div><span class="badge ' + acMeta.badgeClass + '">' + escapeHtml(acMeta.label) + "</span></div>" +
+                '<div class="holding-card-pnl ' + shareClass + '">' + shareStr + '<div class="kpi-sub">寄与順位 ' + riskRankStr + "</div></div>" +
+              "</div>" +
+              '<div class="holding-card-grid">' +
+                '<div class="holding-card-metric"><span class="m-label">保有比率</span><span class="m-val">' + formatPercent(h.weight, false) + "</span></div>" +
+                '<div class="holding-card-metric"><span class="m-label">1日寄与ボラ（円）</span><span class="m-val">' + (h.component_vol_daily_jpy === null ? "未定義" : formatJpy(h.component_vol_daily_jpy, false)) + "</span></div>" +
+                '<div class="holding-card-metric"><span class="m-label">リスク寄与順位（過去）</span><span class="m-val">' + riskRankStr + "</span></div>" +
+                '<div class="holding-card-metric"><span class="m-label">ショック損失順位（仮定）</span><span class="m-val">' + shockRankStr + "</span></div>" +
+              "</div>" +
+            "</div>"
+          );
+        });
+        rcCards.push(
+          '<div class="holding-card hist-total-card">' +
+            '<div class="holding-card-head">' +
+              '<div><div class="holding-card-name">リスク寄与 合計</div><span class="badge badge-hist">過去共分散ベース</span></div>' +
+              '<div class="holding-card-pnl">' + (rc.total_contribution_share === null ? "未定義" : formatPercent(rc.total_contribution_share, false)) + "</div>" +
+            "</div>" +
+            '<div class="holding-card-grid">' +
+              '<div class="holding-card-metric"><span class="m-label">全体1日ボラ</span><span class="m-val">' + (rc.is_defined ? formatJpy(rc.portfolio_vol_daily_jpy, false) : "未定義") + "</span></div>" +
+              '<div class="holding-card-metric"><span class="m-label">年率ボラ</span><span class="m-val">' + (rc.is_defined ? formatPercent(rc.portfolio_vol_annualized, false) : "未定義") + "</span></div>" +
+            "</div>" +
+          "</div>"
+        );
+        el.riskContribMobileCards.innerHTML = rcCards.join("");
+
+        // Assumption Sensitivity Table (Reserve Queue #5)
+        el.meanSens.textContent = sens.meaning;
+        el.condSens.textContent = sens.conditions;
+        el.limitSens.textContent = sens.limitations;
+
+        el.sensitivityTbody.innerHTML = sens.rows.map((r) => {
+          const thinBadge = r.is_thin_sample ? ' <span class="badge badge-warn">サンプル薄</span>' : "";
+          const diffStr = r.case_id === "baseline" ? "基準" : formatJpy(r.diff_var_jpy_vs_baseline, true);
+          const diffClass = r.case_id === "baseline" ? "num-zero" : (r.diff_var_jpy_vs_baseline > 0 ? "num-loss" : (r.diff_var_jpy_vs_baseline < 0 ? "num-gain" : "num-zero"));
+          return (
+            "<tr>" +
+              '<td><span class="badge badge-hist">' + escapeHtml(r.axis) + "</span></td>" +
+              "<td><strong>" + escapeHtml(r.label) + "</strong>" + thinBadge + "</td>" +
+              '<td class="num">' + r.n_observations + "日</td>" +
+              '<td class="num"><strong>' + formatJpy(r.var_95_jpy, false) + '</strong><span class="native-sub">' + formatPercent(r.var_95_rate, false) + "</span></td>" +
+              '<td class="num">' + formatJpy(r.es_95_jpy, false) + '<span class="native-sub">' + formatPercent(r.es_95_rate, false) + "</span></td>" +
+              '<td class="num ' + diffClass + '">' + diffStr + "</td>" +
+              "<td>" + escapeHtml(r.note) + "</td>" +
+            "</tr>"
+          );
+        }).join("");
+
+        el.sensitivityMobileCards.innerHTML = sens.rows.map((r) => {
+          const thinBadge = r.is_thin_sample ? ' <span class="badge badge-warn">サンプル薄</span>' : "";
+          const diffStr = r.case_id === "baseline" ? "基準" : formatJpy(r.diff_var_jpy_vs_baseline, true);
+          const diffClass = r.case_id === "baseline" ? "num-zero" : (r.diff_var_jpy_vs_baseline > 0 ? "num-loss" : (r.diff_var_jpy_vs_baseline < 0 ? "num-gain" : "num-zero"));
+          return (
+            '<div class="holding-card">' +
+              '<div class="holding-card-head">' +
+                '<div><div class="holding-card-name">' + escapeHtml(r.label) + '</div><span class="badge badge-hist">' + escapeHtml(r.axis) + "</span>" + thinBadge + "</div>" +
+                '<div class="holding-card-pnl">' + formatJpy(r.var_95_jpy, false) + '<div class="kpi-sub">' + formatPercent(r.var_95_rate, false) + "</div></div>" +
+              "</div>" +
+              '<div class="holding-card-grid">' +
+                '<div class="holding-card-metric"><span class="m-label">観測数</span><span class="m-val">' + r.n_observations + "日</span></div>" +
+                '<div class="holding-card-metric"><span class="m-label">基準比 VaR差額</span><span class="m-val ' + diffClass + '">' + diffStr + "</span></div>" +
+                '<div class="holding-card-metric"><span class="m-label">1日 95% ES</span><span class="m-val">' + formatJpy(r.es_95_jpy, false) + "</span></div>" +
+                '<div class="holding-card-metric"><span class="m-label">注記</span><span class="m-val" style="font-weight:400;">' + escapeHtml(r.note) + "</span></div>" +
+              "</div>" +
+            "</div>"
+          );
+        }).join("");
+      }
+
+      function renderResult(data, historicalRisk) {
         clearError();
         const s = data.summary;
         const sc = data.scenario;
@@ -1130,7 +1722,6 @@
         el.summaryCrossPnl.textContent = formatJpy(s.total_cross_term_pnl_jpy, true);
         el.summaryCrossPnl.className = "chip-value " + pnlColorClass(s.total_cross_term_pnl_jpy);
 
-        // Desktop table rows
         const rowsHtml = data.holdings.map((h) => {
           const meta = ASSET_CLASS_META[h.asset_class] || ASSET_CLASS_META.jp_equity;
           const nativeSub = h.native_currency === "USD"
@@ -1162,7 +1753,6 @@
         );
         el.breakdownTbody.innerHTML = rowsHtml.join("");
 
-        // Mobile cards
         const cardsHtml = data.holdings.map((h) => {
           const meta = ASSET_CLASS_META[h.asset_class] || ASSET_CLASS_META.jp_equity;
           const nativeInfo = h.native_currency === "USD" ? " (" + formatNative(h.market_value_native, "USD") + ")" : "";
@@ -1198,7 +1788,6 @@
         );
         el.breakdownMobileCards.innerHTML = cardsHtml.join("");
 
-        // Bottom section
         el.assumptionsList.innerHTML = data.assumptions.map((a) => "<li>" + escapeHtml(a) + "</li>").join("");
         el.excludedFactorsList.innerHTML = data.excluded_factors.map((e) => "<li>" + escapeHtml(e) + "</li>").join("");
         el.metaDataMode.innerHTML = data.is_demo
@@ -1206,6 +1795,8 @@
           : '<span class="badge badge-local">ローカル手動入力</span>';
         el.metaDataSource.textContent = data.data_source_label;
         el.metaValuationAsOf.textContent = data.valuation_as_of;
+
+        renderHistoricalRisk(historicalRisk || data.historical_risk);
       }
 
       async function requestCalculation() {
@@ -1238,7 +1829,7 @@
             showError(data.message || "試算エラーが発生しました。");
             return;
           }
-          renderResult(data);
+          renderResult(data, data.historical_risk);
         } catch (err) {
           showError("ローカルPythonサーバへの通信に失敗しました：" + String(err));
         }
@@ -1284,7 +1875,6 @@
 
       function switchToLocalMode() {
         state.dataMode = "local";
-        // Strictly separate from demo data: start with clean user-owned rows and empty FX rate
         if (state.localHoldings.length === 0) {
           state.localHoldings = [
             { symbol: "LOCAL-1", name: "", asset_class: "us_equity", market_value_native: "" },
@@ -1303,7 +1893,6 @@
       }
 
       function switchToDemoMode() {
-        // Save local entries separately without mixing into demo
         if (state.dataMode === "local") {
           state.localHoldings = state.holdings;
           state.localUsdjpy = el.usdjpyInput.value;
@@ -1318,7 +1907,6 @@
         requestCalculation();
       }
 
-      // Wire events
       el.toggleModeBtn.addEventListener("click", () => {
         if (state.dataMode === "demo") {
           switchToLocalMode();
@@ -1405,7 +1993,7 @@
           state.scenarioLabel = data.initial_result.scenario.label;
           updateModeChrome();
           renderHoldingsEditor();
-          renderResult(data.initial_result);
+          renderResult(data.initial_result, data.historical_risk);
         } catch (err) {
           showError("初期データの読み込みに失敗しました：" + String(err));
         }
