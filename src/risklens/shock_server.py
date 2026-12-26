@@ -1,0 +1,151 @@
+"""Local-only HTTP server for Stage 1 shock scenario UI.
+
+Strictly binds to loopback (`127.0.0.1` / `localhost`) to prevent accidental
+external exposure. Uses Python standard library only (zero `gs_quant` dependency).
+"""
+
+from __future__ import annotations
+
+import json
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+from risklens.shock import (
+    ShockCalculationError,
+    ShockScenario,
+    calculate_shock,
+    get_demo_portfolio,
+    parse_calculation_request,
+    presets_to_list,
+    result_to_dict,
+)
+
+ALLOWED_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+WEB_DIR = Path(__file__).resolve().parent / "web"
+SHOCK_HTML_PATH = WEB_DIR / "shock.html"
+MAX_REQUEST_BYTES = 1_048_576  # 1 MiB safety limit for local JSON payloads
+
+
+def build_initial_payload() -> dict[str, Any]:
+    """Build initial synthetic demo state with all shocks set to 0%."""
+    demo = get_demo_portfolio()
+    initial_scenario = ShockScenario(
+        us_equity_shock=0.0,
+        jp_equity_shock=0.0,
+        fx_shock=0.0,
+        label="ショックなし（全0%）",
+    )
+    result = calculate_shock(
+        holdings=demo["holdings"],
+        scenario=initial_scenario,
+        usdjpy=demo["usdjpy"],
+        data_mode=demo["data_mode"],
+        valuation_as_of=demo["valuation_as_of"],
+    )
+    return {
+        "presets": presets_to_list(),
+        "initial_result": result_to_dict(result),
+    }
+
+
+class ShockRequestHandler(BaseHTTPRequestHandler):
+    """HTTP handler exposing display HTML and Python calculation API locally."""
+
+    def log_message(self, format: str, *args: Any) -> None:
+        # Suppress default stderr logging to avoid leaking local inputs into logs.
+        return
+
+    def _send_json(self, status: HTTPStatus, body: dict[str, Any]) -> None:
+        encoded = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        self.send_response(int(status))
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(encoded)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(encoded)
+
+    def _send_html(self, html_bytes: bytes) -> None:
+        self.send_response(int(HTTPStatus.OK))
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(html_bytes)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(html_bytes)
+
+    def do_GET(self) -> None:  # noqa: N802
+        path = self.path.split("?", 1)[0]
+        if path in ("/", "/index.html"):
+            self._send_html(SHOCK_HTML_PATH.read_bytes())
+            return
+        if path == "/api/initial":
+            self._send_json(HTTPStatus.OK, build_initial_payload())
+            return
+        self._send_json(
+            HTTPStatus.NOT_FOUND,
+            {"error_code": "not_found", "message": f"未定義のパスです: {path}"},
+        )
+
+    def do_POST(self) -> None:  # noqa: N802
+        path = self.path.split("?", 1)[0]
+        if path != "/api/calculate":
+            self._send_json(
+                HTTPStatus.NOT_FOUND,
+                {"error_code": "not_found", "message": f"未定義のパスです: {path}"},
+            )
+            return
+
+        content_length_raw = self.headers.get("Content-Length")
+        try:
+            content_length = int(content_length_raw or "0")
+        except ValueError:
+            self._send_json(
+                HTTPStatus.BAD_REQUEST,
+                {"error_code": "invalid_content_length", "message": "Content-Length が不正です。"},
+            )
+            return
+
+        if content_length <= 0 or content_length > MAX_REQUEST_BYTES:
+            self._send_json(
+                HTTPStatus.BAD_REQUEST,
+                {"error_code": "invalid_payload_size", "message": "リクエストボディのサイズが不正です。"},
+            )
+            return
+
+        raw_body = self.rfile.read(content_length)
+        try:
+            payload = json.loads(raw_body.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            self._send_json(
+                HTTPStatus.BAD_REQUEST,
+                {"error_code": "invalid_json", "message": "JSON の解析に失敗しました。"},
+            )
+            return
+
+        try:
+            holdings, scenario, usdjpy, data_mode, as_of = parse_calculation_request(payload)
+            result = calculate_shock(
+                holdings=holdings,
+                scenario=scenario,
+                usdjpy=usdjpy,
+                data_mode=data_mode,
+                valuation_as_of=as_of,
+            )
+        except ShockCalculationError as exc:
+            self._send_json(
+                HTTPStatus.BAD_REQUEST,
+                {"error_code": exc.error_code, "message": str(exc)},
+            )
+            return
+
+        self._send_json(HTTPStatus.OK, result_to_dict(result))
+
+
+def create_server(host: str = "127.0.0.1", port: int = 8765) -> ThreadingHTTPServer:
+    """Create a loopback-only ThreadingHTTPServer; refuses external bindings."""
+    if host not in ALLOWED_LOOPBACK_HOSTS:
+        raise ValueError(
+            f"外部公開を防ぐため、ループバックアドレス（127.0.0.1 / localhost）のみ許可しています: {host!r}"
+        )
+    return ThreadingHTTPServer((host, port), ShockRequestHandler)

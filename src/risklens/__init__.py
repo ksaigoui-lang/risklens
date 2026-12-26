@@ -10,6 +10,20 @@ from risklens.metrics_pandas import (
     compute_returns,
     compute_volatility,
 )
+from risklens.shock import (
+    AssetClass,
+    DataMode,
+    HoldingInput,
+    HoldingShockBreakdown,
+    InvalidHoldingError,
+    InvalidShockInputError,
+    MissingFxRateError,
+    ShockCalculationError,
+    ShockScenario,
+    ShockValuationResult,
+    calculate_shock,
+    get_demo_portfolio,
+)
 from risklens.specs import (
     InputKind,
     MetricResult,
@@ -20,14 +34,26 @@ from risklens.specs import (
 )
 
 __all__ = [
+    "AssetClass",
+    "DataMode",
+    "HoldingInput",
+    "HoldingShockBreakdown",
     "InputKind",
+    "InvalidHoldingError",
+    "InvalidShockInputError",
     "MetricResult",
     "MetricSpec",
+    "MissingFxRateError",
     "MissingPolicy",
     "ReturnKind",
+    "ShockCalculationError",
+    "ShockScenario",
+    "ShockValuationResult",
     "VolatilityUnit",
+    "calculate_shock",
     "compute_beta",
     "compute_correlation",
     "compute_returns",
     "compute_volatility",
+    "get_demo_portfolio",
 ]
