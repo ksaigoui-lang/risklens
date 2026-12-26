@@ -1,0 +1,8 @@
+# Isolated verification dependencies for Python 3.9.x environments.
+# Host environment uses macOS CommandLineTools Python 3.9.6; gs-quant >= 2.0.0 requires Python >= 3.10.
+# Latest Python 3.9-compatible upstream release is gs-quant==1.6.35 (tag: release-1.6.35, commit: 2e92405f5ea404d374b6e38f0881ac37a391a913).
+# Note: On Python 3.9 with pip >= 26, install with:
+#   PYTHONIOENCODING=utf-8 .venv/bin/python -m pip install --no-compile -r requirements-gs-quant.txt
+# to avoid a Python 3.9 compileall bug triggered by aenum/_py2.py.
+gs-quant==1.6.35
+pytest==8.4.2
