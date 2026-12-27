@@ -10,14 +10,17 @@ import json
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 from risklens.jpy_returns import resolve_synthetic_history_for_holdings
+from risklens.local_loader import LocalPortfolioBundle
 from risklens.risk_metrics import (
     compute_historical_risk_report,
     historical_risk_to_dict,
 )
 from risklens.shock import (
+    AssetClass,
+    DataMode,
     ShockCalculationError,
     ShockScenario,
     calculate_shock,
@@ -33,13 +36,51 @@ SHOCK_HTML_PATH = WEB_DIR / "shock.html"
 MAX_REQUEST_BYTES = 1_048_576  # 1 MiB safety limit for local JSON payloads
 
 
+def _can_satisfy_from_local_prices(
+    holdings: Any,
+    local_bundle: Optional[LocalPortfolioBundle],
+) -> bool:
+    if local_bundle is None or local_bundle.price_bundle is None:
+        return False
+    pb = local_bundle.price_bundle
+    has_us = any(h.asset_class == AssetClass.US_EQUITY for h in holdings)
+    if has_us and pb.usdjpy_history is None:
+        return False
+    for h in holdings:
+        if h.asset_class == AssetClass.JPY_CASH:
+            continue
+        if h.symbol not in pb.price_series_by_symbol:
+            return False
+    return True
+
+
 def _build_historical_risk_dict(
     holdings: Any,
     *,
     usdjpy: Any,
     data_mode: Any,
     shock_result: Any,
+    local_bundle: Optional[LocalPortfolioBundle] = None,
 ) -> dict[str, Any]:
+    # Strict separation: DEMO mode NEVER reads local price history files.
+    if data_mode == DataMode.LOCAL and _can_satisfy_from_local_prices(holdings, local_bundle):
+        assert local_bundle is not None and local_bundle.price_bundle is not None
+        pb = local_bundle.price_bundle
+        report = compute_historical_risk_report(
+            holdings,
+            pb.price_series_by_symbol,
+            usdjpy_spot=usdjpy,
+            usdjpy_history=pb.usdjpy_history,
+            shock_result=shock_result,
+            history_source_label=(
+                f"ローカル価格履歴ファイル（{pb.source_path.name}、"
+                f"共通 {pb.common_aligned_days} 日・非対称欠損 {pb.dropped_asymmetric_days} 日除外）"
+            ),
+            is_synthetic_history=False,
+            extra_warnings=local_bundle.warnings,
+        )
+        return historical_risk_to_dict(report)
+
     price_map, fx_history, source_label, proxy_warnings = resolve_synthetic_history_for_holdings(
         holdings, data_mode
     )
@@ -56,8 +97,10 @@ def _build_historical_risk_dict(
     return historical_risk_to_dict(report)
 
 
-def build_initial_payload() -> dict[str, Any]:
-    """Build initial synthetic demo state with all shocks set to 0% and Stage 2 risk estimates."""
+def build_initial_payload(
+    local_bundle: Optional[LocalPortfolioBundle] = None,
+) -> dict[str, Any]:
+    """Build initial payload (synthetic demo by default; local bundle when explicitly mounted)."""
     demo = get_demo_portfolio()
     initial_scenario = ShockScenario(
         us_equity_shock=0.0,
@@ -65,23 +108,53 @@ def build_initial_payload() -> dict[str, Any]:
         fx_shock=0.0,
         label="ショックなし（全0%）",
     )
-    result = calculate_shock(
+    demo_result = calculate_shock(
         holdings=demo["holdings"],
         scenario=initial_scenario,
         usdjpy=demo["usdjpy"],
         data_mode=demo["data_mode"],
         valuation_as_of=demo["valuation_as_of"],
     )
-    hist_dict = _build_historical_risk_dict(
+    demo_hist_dict = _build_historical_risk_dict(
         demo["holdings"],
         usdjpy=demo["usdjpy"],
         data_mode=demo["data_mode"],
-        shock_result=result,
+        shock_result=demo_result,
+        local_bundle=None,
+    )
+
+    if local_bundle is None:
+        return {
+            "presets": presets_to_list(),
+            "initial_result": result_to_dict(demo_result),
+            "historical_risk": demo_hist_dict,
+            "has_local_bundle": False,
+        }
+
+    snap = local_bundle.holdings_snapshot
+    local_result = calculate_shock(
+        holdings=snap.holdings,
+        scenario=initial_scenario,
+        usdjpy=local_bundle.effective_usdjpy,
+        data_mode=DataMode.LOCAL,
+        valuation_as_of=local_bundle.effective_as_of,
+    )
+    local_hist_dict = _build_historical_risk_dict(
+        snap.holdings,
+        usdjpy=local_bundle.effective_usdjpy,
+        data_mode=DataMode.LOCAL,
+        shock_result=local_result,
+        local_bundle=local_bundle,
     )
     return {
         "presets": presets_to_list(),
-        "initial_result": result_to_dict(result),
-        "historical_risk": hist_dict,
+        "initial_result": result_to_dict(local_result),
+        "historical_risk": local_hist_dict,
+        "has_local_bundle": True,
+        "demo_fallback": {
+            "initial_result": result_to_dict(demo_result),
+            "historical_risk": demo_hist_dict,
+        },
     }
 
 
@@ -91,6 +164,10 @@ class ShockRequestHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args: Any) -> None:
         # Suppress default stderr logging to avoid leaking local inputs into logs.
         return
+
+    @property
+    def _local_bundle(self) -> Optional[LocalPortfolioBundle]:
+        return getattr(self.server, "local_bundle", None)
 
     def _send_json(self, status: HTTPStatus, body: dict[str, Any]) -> None:
         encoded = json.dumps(body, ensure_ascii=False).encode("utf-8")
@@ -115,7 +192,7 @@ class ShockRequestHandler(BaseHTTPRequestHandler):
             self._send_html(SHOCK_HTML_PATH.read_bytes())
             return
         if path == "/api/initial":
-            self._send_json(HTTPStatus.OK, build_initial_payload())
+            self._send_json(HTTPStatus.OK, build_initial_payload(self._local_bundle))
             return
         self._send_json(
             HTTPStatus.NOT_FOUND,
@@ -172,6 +249,7 @@ class ShockRequestHandler(BaseHTTPRequestHandler):
                 usdjpy=usdjpy,
                 data_mode=data_mode,
                 shock_result=result,
+                local_bundle=self._local_bundle,
             )
         except ShockCalculationError as exc:
             self._send_json(
@@ -185,10 +263,18 @@ class ShockRequestHandler(BaseHTTPRequestHandler):
         self._send_json(HTTPStatus.OK, body)
 
 
-def create_server(host: str = "127.0.0.1", port: int = 8765) -> ThreadingHTTPServer:
+def create_server(
+    host: str = "127.0.0.1",
+    port: int = 8765,
+    *,
+    local_bundle: Optional[LocalPortfolioBundle] = None,
+) -> ThreadingHTTPServer:
     """Create a loopback-only ThreadingHTTPServer; refuses external bindings."""
     if host not in ALLOWED_LOOPBACK_HOSTS:
         raise ValueError(
             f"外部公開を防ぐため、ループバックアドレス（127.0.0.1 / localhost）のみ許可しています: {host!r}"
         )
-    return ThreadingHTTPServer((host, port), ShockRequestHandler)
+    server = ThreadingHTTPServer((host, port), ShockRequestHandler)
+    server.local_bundle = local_bundle  # type: ignore[attr-defined]
+    return server
+

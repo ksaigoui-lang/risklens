@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# RiskLens local portfolio / price history data (NEVER commit real holdings)
+local_data/
+data/local/
+data/cache/
+*.local.csv
+*.local.json
+

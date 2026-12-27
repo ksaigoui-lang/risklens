@@ -16,12 +16,13 @@ SRC_DIR = REPO_ROOT / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
+from risklens.local_loader import load_local_portfolio_bundle  # noqa: E402
 from risklens.shock_server import create_server  # noqa: E402
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="RiskLens 段階1 ショック試算画面（ローカル専用・127.0.0.1）を起動します。"
+        description="RiskLens ショック試算・リスク分析画面（ローカル専用・127.0.0.1）を起動します。"
     )
     parser.add_argument(
         "--host",
@@ -34,13 +35,34 @@ def main() -> int:
         default=8765,
         help="待受ポート番号（既定: 8765）",
     )
+    parser.add_argument(
+        "--holdings-file",
+        default=None,
+        help="ローカル保有ファイル（CSV/JSON、repo外または local_data/ 等の .gitignore 対象のみ）",
+    )
+    parser.add_argument(
+        "--prices-file",
+        default=None,
+        help="ローカル価格履歴ファイル（CSV/JSON、--holdings-file と併用）",
+    )
     args = parser.parse_args()
 
-    server = create_server(host=args.host, port=args.port)
+    if args.prices_file and not args.holdings_file:
+        parser.error("--prices-file を指定する場合は --holdings-file も指定してください。")
+
+    local_bundle = None
+    if args.holdings_file:
+        local_bundle = load_local_portfolio_bundle(
+            args.holdings_file,
+            args.prices_file,
+        )
+
+    server = create_server(host=args.host, port=args.port, local_bundle=local_bundle)
     bound_host, bound_port = server.server_address[:2]
+    mode_str = "local file mode" if local_bundle is not None else "synthetic demo mode"
     print(
-        f"RiskLens Stage 1 shock simulator listening on http://{bound_host}:{bound_port}/ "
-        "(local only; Ctrl+C to stop)",
+        f"RiskLens simulator listening on http://{bound_host}:{bound_port}/ "
+        f"({mode_str}, local only; Ctrl+C to stop)",
         flush=True,
     )
     try:
@@ -54,3 +76,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

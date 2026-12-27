@@ -1973,20 +1973,38 @@
         try {
           const resp = await fetch("/api/initial");
           const data = await resp.json();
+          const demoSource = data.has_local_bundle && data.demo_fallback
+            ? data.demo_fallback.initial_result
+            : data.initial_result;
           state.demoSnapshot = {
-            usdjpy: data.initial_result.usdjpy,
-            valuation_as_of: data.initial_result.valuation_as_of,
-            holdings: data.initial_result.holdings.map((h) => ({
+            usdjpy: demoSource.usdjpy,
+            valuation_as_of: demoSource.valuation_as_of,
+            holdings: demoSource.holdings.map((h) => ({
               symbol: h.symbol,
               name: h.name,
               asset_class: h.asset_class,
               market_value_native: h.market_value_native,
             })),
           };
-          state.dataMode = "demo";
-          state.holdings = state.demoSnapshot.holdings.map((h) => ({ ...h }));
-          el.usdjpyInput.value = String(state.demoSnapshot.usdjpy);
-          el.asOfInput.value = state.demoSnapshot.valuation_as_of;
+          if (data.has_local_bundle) {
+            state.dataMode = "local";
+            state.localHoldings = data.initial_result.holdings.map((h) => ({
+              symbol: h.symbol,
+              name: h.name,
+              asset_class: h.asset_class,
+              market_value_native: h.market_value_native,
+            }));
+            state.holdings = state.localHoldings;
+            state.localUsdjpy = data.initial_result.usdjpy !== null ? String(data.initial_result.usdjpy) : "";
+            state.localAsOf = data.initial_result.valuation_as_of || "";
+            el.usdjpyInput.value = state.localUsdjpy;
+            el.asOfInput.value = state.localAsOf;
+          } else {
+            state.dataMode = "demo";
+            state.holdings = state.demoSnapshot.holdings.map((h) => ({ ...h }));
+            el.usdjpyInput.value = String(state.demoSnapshot.usdjpy);
+            el.asOfInput.value = state.demoSnapshot.valuation_as_of;
+          }
           el.usShockInput.value = String(data.initial_result.scenario.us_equity_shock * 100);
           el.jpShockInput.value = String(data.initial_result.scenario.jp_equity_shock * 100);
           el.fxShockInput.value = String(data.initial_result.scenario.fx_shock * 100);
