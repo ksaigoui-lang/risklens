@@ -1,0 +1,16 @@
+<section>
+<h2>銘柄数と年率ボラティリティ（%）</h2>
+<strong id="plateau"></strong>
+<canvas id="curve"></canvas>
+<nav id="sizes"></nav>
+<small>入力順に1銘柄ずつ追加し、毎期等ウェイトで集計。残り2段階以上で、その先の最大低下幅が0.50ポイント未満となる最初の銘柄数を「鈍化」と表示します。追加順や期間によってはボラが上昇します。</small>
+</section>
+<script>
+document.addEventListener('drawPanels',()=>{
+ const values=data.curve.map(x=>x*100);
+ const labels=values.map((_,i)=>(i+1)+'銘柄');
+ $('#plateau').textContent=data.plateau?'低下が鈍化　'+data.plateau+'銘柄時点':'鈍化の判定条件を満たす点なし';
+ $('#sizes').textContent=values.map((v,i)=>labels[i]+' '+fmt(v)+'%').join(' ／ ');
+ graph($('#curve'),[values],labels);
+});
+</script>
