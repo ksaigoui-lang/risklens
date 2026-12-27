@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RiskLens | 終値の履歴</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:22px 16px;max-width:980px;background:#eff4f5;color:#163543;font:15px/1.6 system-ui}
+header,form,nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between}b{font-size:19px}a{color:#006b65}
+h1{font-size:26px;margin:24px 0 12px}h2{font-size:16px;margin:0 0 8px}
+input,button{font:inherit;border:1px solid #a6babe;border-radius:8px;padding:10px 14px}
+input{flex:1;min-width:0;width:120px}button{background:#096b65;color:white;cursor:pointer}
+section,aside{background:white;padding:16px;margin:12px 0;border-radius:12px}
+aside{background:#fff6db;border-left:4px solid #dfae42;font-size:14px}
+canvas{display:block;width:100%;height:135px}canvas:first-of-type#price{height:240px}
+output{display:block;overflow-wrap:anywhere;margin:14px 0;font-weight:600}
+nav{font-size:13px}label{cursor:pointer}small{color:#526973}
+</style>
+<header><b>RiskLens</b><small>過去データ ｜ 日次終値</small><!--portfolio--></header>
+<h1>個別銘柄の推移</h1>
+<form><input aria-label="ティッカー" value="DEMO" required maxlength="10"><button>取得</button></form>
+<small>例　AAPL ・ 7203.T ・ DEMO（合成）</small>
+<output aria-live="polite"></output>
+<main hidden>
+<section><h2 id="title"></h2><nav></nav><canvas id="price"></canvas></section>
+<section><h2 id="loss"></h2><canvas id="dd"></canvas></section>
+<section><h2 id="strength"></h2><canvas id="rsi"></canvas></section>
+</main>
+<aside><strong>計算の前提</strong><br>実データは Yahoo Finance の過去約2年の調整後終値。米国株はドル円との共通日を使用。EMA・RSI は現地通貨、下落率は円換算後の期間内最高値が基準。観測不足の区間は非表示。</aside>
+<script src="/plot.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+let rows=[];
+const colors=['#b55c00','#635ac5','#ba3768','#607782'];
+[12,26,50,200].forEach((n,i)=>{
+  $('nav').insertAdjacentHTML('beforeend',`<label style="color:${colors[i]}"><input style="width:auto" type="checkbox" value="ema${n}" ${i<2?'checked':''}>EMA ${n}</label>`);
+});
+function draw(){
+  if($('main').hidden)return;
+  const lines=[['close','#00796e']];
+  document.querySelectorAll('nav input').forEach((el,i)=>{
+    if(el.checked)lines.push([el.value,colors[i]]);
+  });
+  plot($('#price'),rows,lines);
+  plot($('#dd'),rows,[['pct','#be4955']]);
+  plot($('#rsi'),rows,[['rsi','#6255bd']],[0,100]);
+}
+$('nav').onchange=draw;
+window.onresize=draw;
+$('form').onsubmit=async e=>{
+  e.preventDefault();
+  const ticker=$('input').value.trim().toUpperCase();
+  $('main').hidden=true;
+  $('button').disabled=true;
+  $('output').textContent='取得中…';
+  try{
+    const data=await (await fetch('/history?ticker='+encodeURIComponent(ticker))).json();
+    if(data.error)throw Error(data.error);
+    rows=data.map(r=>({...r,pct:100*r.drawdown}));
+    const last=rows.at(-1);
+    $('output').textContent=(ticker==='DEMO'?'合成デモ':ticker+' ｜ 過去の観測値')+'　'+last.date+' まで ・ '+rows.length+' 日';
+    $('#title').textContent='終値　'+last.close.toFixed(2)+(ticker.endsWith('.T')?' 円':' USD　／　'+last.jpy.toFixed(2)+' 円');
+    $('#loss').textContent='円建てドローダウン　'+last.pct.toFixed(2)+' %';
+    $('#strength').textContent='RSI（14日）　'+(last.rsi?.toFixed(1)??'—');
+    $('main').hidden=false;
+    draw();
+  }catch(err){$('output').textContent='取得エラー　'+err.message}
+  finally{$('button').disabled=false}
+};
+$('form').requestSubmit();
+</script></html>
