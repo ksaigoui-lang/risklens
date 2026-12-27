@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RiskLens | 仮想ポートフォリオ</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:940px;padding:16px;background:#eff4f5;color:#163543;font:15px/1.6 system-ui}
+a{color:#006b65}h1{font-size:23px;margin:12px 0 4px}h2{font-size:16px;margin:0}
+select{font:inherit;padding:8px;border-radius:8px;max-width:100%}
+section,aside{padding:12px;background:white;margin:10px 0;border-radius:12px}
+aside{background:#fff6db;border-left:4px solid #dfae42;font-size:14px}
+output{display:block;font-size:13px;overflow-wrap:anywhere;margin-top:8px}
+canvas{display:block;width:100%;height:140px}#dd{height:105px}
+table{width:100%;text-align:right;font-variant-numeric:tabular-nums}th:first-child{text-align:left}
+</style>
+<a href="/">← RiskLens　個別銘柄</a>
+<h1>仮想ポートフォリオ</h1>
+<strong>実保有ではありません</strong> ・ 過去の終値で試算
+<br><select aria-label="価格データ"><option value="demo">合成デモ</option><option value="market">日米大型株 ｜ Yahoo Finance</option></select>
+<output aria-live="polite"></output>
+<main hidden>
+<section><h2 id="value"></h2><canvas id="yen"></canvas></section>
+<section><h2 id="loss"></h2><canvas id="dd"></canvas></section>
+<section><h2>日次損失額（元本100万円）</h2>
+<table><thead><tr><th>信頼水準</th><th>VaR</th><th>ES</th></tr></thead><tbody></tbody></table></section>
+</main>
+<aside><strong>試算の前提</strong>　4銘柄各25%に毎期調整。円換算・為替ヘッジなし、共通終値から250期間を複利で集計。税・費用は除外。損失額は等確率ヒストリカル法。99%の尾部は2.5件相当です。</aside>
+<script src="/plot.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const yen=n=>Math.round(n).toLocaleString('ja')+' 円';
+let rows=[];
+function draw(){
+  if($('main').hidden)return;
+  plot($('#yen'),rows,[['yen','#00796e']]);
+  plot($('#dd'),rows,[['dd','#be4955']]);
+}
+window.onresize=draw;
+$('select').onchange=async ()=>{
+  $('select').disabled=true;
+  $('main').hidden=true;
+  $('output').textContent='取得中…';
+  try{
+    const data=await (await fetch('/basket?mode='+$('select').value)).json();
+    if(data.error)throw Error(data.error);
+    rows=data.rows;
+    $('output').textContent=data.symbols.join(' ・ ');
+    $('#value').textContent='円建て推移　'+yen(rows.at(-1).yen);
+    $('#loss').textContent='最大ドローダウン　'+Math.min(...rows.map(r=>r.dd)).toFixed(2)+' %';
+    $('tbody').replaceChildren();
+    for(const [level,v,e] of data.risk){
+      const tr=$('tbody').insertRow();
+      for(const x of [level+'%',yen(v),yen(e)])tr.insertCell().textContent=x;
+    }
+    $('main').hidden=false;
+    draw();
+  }catch(err){$('output').textContent='取得エラー　'+err.message}
+  finally{$('select').disabled=false}
+};
+$('select').onchange();
+</script></html>
