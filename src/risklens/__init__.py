@@ -15,7 +15,9 @@ from risklens.jpy_returns import (
 from risklens.metrics_pandas import (
     compute_beta,
     compute_correlation,
+    compute_exponential_volatility,
     compute_returns,
+    compute_rolling_linear_regression,
     compute_volatility,
 )
 from risklens.risk_metrics import (
@@ -47,11 +49,14 @@ from risklens.shock import (
     get_demo_portfolio,
 )
 from risklens.specs import (
+    ExponentialVolatilitySpec,
     InputKind,
     MetricResult,
     MetricSpec,
     MissingPolicy,
     ReturnKind,
+    RollingRegressionResult,
+    RollingRegressionSpec,
     VolatilityUnit,
 )
 
@@ -59,6 +64,7 @@ __all__ = [
     "AlignedJpyReturnPanel",
     "AssetClass",
     "DataMode",
+    "ExponentialVolatilitySpec",
     "HistoricalRiskReport",
     "HoldingInput",
     "HoldingRiskContribution",
@@ -74,6 +80,8 @@ __all__ = [
     "ReturnDefinition",
     "ReturnKind",
     "RiskContributionResult",
+    "RollingRegressionResult",
+    "RollingRegressionSpec",
     "SensitivityRow",
     "SeriesNature",
     "ShockCalculationError",
@@ -86,11 +94,13 @@ __all__ = [
     "compose_jpy_return_series",
     "compute_beta",
     "compute_correlation",
+    "compute_exponential_volatility",
     "compute_historical_risk_report",
     "compute_historical_var_es",
     "compute_max_drawdown_summary",
     "compute_returns",
     "compute_risk_contribution",
+    "compute_rolling_linear_regression",
     "compute_rolling_max_drawdown",
     "compute_var_sensitivity_table",
     "compute_volatility",

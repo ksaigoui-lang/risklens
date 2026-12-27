@@ -346,8 +346,15 @@ def compute_risk_contribution(
 
     sigma_w = np.sum(cov_mat * w_vec[None, :], axis=1)
     port_var = float(np.sum(w_vec * sigma_w))
+    direct_port_var = float(np.var(panel.portfolio_returns.to_numpy(dtype="float64"), ddof=ddof))
+    max_asset_var = float(np.max(np.abs(np.diag(cov_mat)))) if cov_mat.size > 0 else 0.0
+    effective_zero_tol = max(variance_zero_tol, 1e-14 * max_asset_var)
 
-    if not np.isfinite(port_var) or port_var <= variance_zero_tol:
+    if (
+        not np.isfinite(port_var)
+        or port_var <= effective_zero_tol
+        or direct_port_var <= variance_zero_tol
+    ):
         reason = "ポートフォリオ全体の分散がゼロ（円現金のみ・定数リターン・完全相殺等）のため、リスク寄与率は未定義です。"
         rows = tuple(
             HoldingRiskContribution(
