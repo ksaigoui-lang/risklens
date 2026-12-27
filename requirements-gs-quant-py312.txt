@@ -1,0 +1,7 @@
+# Isolated verification dependencies for Python 3.12+ environments (Task 4).
+# Upstream release: gs-quant==2.5.1 (tag: release-2.5.1, commit: e3d98c600811fa4a77016919aebe3ea964c2e61c).
+# Install into a dedicated virtualenv so Python 3.9 baseline requirements-gs-quant.txt remains intact:
+#   uv venv /path/to/venv-gs251
+#   uv pip install --python /path/to/venv-gs251/bin/python -r requirements-gs-quant-py312.txt
+gs-quant==2.5.1
+pytest>=8.0

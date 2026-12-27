@@ -327,8 +327,9 @@ def test_missing_values_sync_and_asymmetric_aligned_match(synthetic_sync_na, syn
 
 
 def test_gs_quant_1_6_35_raw_unaligned_beta_discrepancy_documented(synthetic_asym_na) -> None:
-    """Document the known gs-quant==1.6.35 raw asymmetric-NaN beta bug fixed later in master."""
+    """Document the known gs-quant==1.6.35 raw asymmetric-NaN beta bug and confirm its fix in >=2.5.1."""
     with block_network():
+        version = gs_quant_adapter.get_gs_quant_version()
         raw_gs = gs_quant_adapter.compute_raw_unaligned_beta_for_diagnostic(
             synthetic_asym_na.jp_equity_jpy,
             synthetic_asym_na.benchmark_jpy,
@@ -349,8 +350,12 @@ def test_gs_quant_1_6_35_raw_unaligned_beta_discrepancy_documented(synthetic_asy
 
     common = raw_gs.dropna().index.intersection(paired_pd.dropna().index)
     max_diff = float((raw_gs.loc[common] - paired_pd.loc[common]).abs().max())
-    # In 1.6.35, raw unaligned NaNs produce material discrepancy (> 0.01) due to mismatched cov/var dates.
-    assert max_diff > 0.01
+    if version.startswith("1."):
+        # In 1.6.35, raw unaligned NaNs produce material discrepancy (~0.775) due to mismatched cov/var dates.
+        assert max_diff > 0.01
+    else:
+        # In 2.5.1+, upstream _paired_returns() pre-aligns common non-NaN dates before returns().
+        assert max_diff <= TOLERANCE
 
 
 # ---------------------------------------------------------------------------

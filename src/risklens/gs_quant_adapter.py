@@ -677,6 +677,23 @@ def compute_raw_rolling_regression_for_diagnostic(
         ) from exc
 
 
+def compute_raw_max_drawdown_for_diagnostic(
+    prices: pd.Series, window: int = 20
+) -> pd.Series:
+    """Invoke gs_quant econometrics.max_drawdown directly (diagnostic use only)."""
+    handles = _load_gs_quant()
+    try:
+        raw = handles.econometrics.max_drawdown(
+            prices,
+            w=handles.Window(window, window - 1),
+        )
+    except Exception as exc:
+        raise GsQuantExecutionError(
+            f"gs_quant diagnostic max_drawdown failed: {exc}"
+        ) from exc
+    return raw.astype("float64")
+
+
 def probe_auth_required_sharpe_ratio(prices: pd.Series, window: int = 20) -> pd.Series:
     """Invoke gs_quant sharpe_ratio with RiskFreeRateCurrency.USD to verify auth failure offline."""
     handles = _load_gs_quant()

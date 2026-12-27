@@ -17,6 +17,9 @@ dependencies = [
 gs-quant = [
     "gs-quant==1.6.35",
 ]
+gs-quant-py312 = [
+    "gs-quant==2.5.1; python_version >= '3.10'",
+]
 dev = [
     "pytest>=8.0",
 ]
