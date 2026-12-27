@@ -1211,6 +1211,89 @@
       </div>
     </section>
 
+    <!-- 2D: Out-of-Sample VaR Backtesting & Acute Shock-Day Coverage (Task 5) -->
+    <section class="card tone-historical" id="backtestSection" aria-label="VaRバックテスト検証（過去ショック局面のカバー度）">
+      <div class="card-header">
+        <h2 class="card-title">VaR バックテスト検証：過去ショック局面・急落日でのカバー度 <span class="badge badge-hist">アウトオブサンプル事後検証</span></h2>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <label for="backtestWindowSelect" style="font-size:0.78rem; font-weight:700; color:var(--muted);">事前推定窓：</label>
+          <select id="backtestWindowSelect" style="width:auto; padding:5px 10px; font-size:0.84rem;" aria-label="バックテスト事前推定窓">
+            <option value="20">直前 20営業日</option>
+            <option value="60" selected>直前 60営業日（既定）</option>
+            <option value="120">直前 120営業日</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="btUnavailableBox" class="warn-box" style="display:none;"></div>
+
+      <div id="btContentWrap">
+        <div class="hist-meta-strip">
+          <div class="hist-meta-item">
+            <div class="kpi-label">検証対象期間（未来データ除外）</div>
+            <div class="kpi-sub" id="btEvalPeriod">—</div>
+          </div>
+          <div class="hist-meta-item">
+            <div class="kpi-label">等重み 95% VaR 実績カバー率（目標 95.00%）</div>
+            <div class="kpi-sub" id="btEqCoverageSummary">—</div>
+          </div>
+          <div class="hist-meta-item">
+            <div class="kpi-label">EWMA (λ=0.94) 95% VaR 実績カバー率</div>
+            <div class="kpi-sub" id="btEwmaCoverageSummary">—</div>
+          </div>
+        </div>
+
+        <div class="hist-kpi-grid">
+          <div class="hist-metric-card">
+            <div class="hist-metric-head">
+              <span class="hist-metric-title">等重み VaR 超過回数・Kupiec 検定</span>
+              <span class="badge badge-hist" id="btEqKupiecBadge">—</span>
+            </div>
+            <div class="hist-metric-num" id="btEqBreachCount">—</div>
+            <div class="hist-metric-sub" id="btEqExcessSummary">—</div>
+          </div>
+          <div class="hist-metric-card">
+            <div class="hist-metric-head">
+              <span class="hist-metric-title">EWMA (λ=0.94) VaR 超過回数・Kupiec 検定</span>
+              <span class="badge badge-hist" id="btEwmaKupiecBadge">—</span>
+            </div>
+            <div class="hist-metric-num" id="btEwmaBreachCount">—</div>
+            <div class="hist-metric-sub" id="btEwmaExcessSummary">—</div>
+          </div>
+        </div>
+
+        <div id="btWarningsBox" class="warn-box" style="display:none;">
+          <strong>バックテストの注意・警告：</strong>
+          <ul id="btWarningsList"></ul>
+        </div>
+
+        <p class="subhead" style="margin-top:4px; margin-bottom:8px;">過去の急落局面（損失上位5営業日）における事前 VaR のカバー内訳</p>
+        <div class="desktop-table-wrap">
+          <table id="backtestShockTable">
+            <thead>
+              <tr>
+                <th>急落日</th>
+                <th class="num">実際の仮想損失（率）</th>
+                <th class="num">要因内訳（現地株 / 為替+交差）</th>
+                <th class="num">前日時点 等重み 95% VaR</th>
+                <th class="num">前日時点 EWMA 95% VaR</th>
+                <th class="num">VaR カバー率</th>
+                <th class="num">未カバー超過損（判定）</th>
+              </tr>
+            </thead>
+            <tbody id="backtestShockTbody"></tbody>
+          </table>
+        </div>
+        <div id="backtestShockMobileCards" class="mobile-cards"></div>
+      </div>
+
+      <div class="explain-box" style="margin-top: 10px;">
+        <div class="explain-row"><strong>一言での意味:</strong><span id="meanBt">—</span></div>
+        <div class="explain-row"><strong>計算条件:</strong><span id="condBt">—</span></div>
+        <div class="explain-row explain-limit"><strong>言えないこと:</strong><span id="limitBt">—</span></div>
+      </div>
+    </section>
+
     <!-- BOTTOM SECTION: Assumptions, Excluded Factors, Data Source -->
     <section class="bottom-grid" aria-label="下段：仮定・除外した要因とデータ元">
       <div class="card tone-assumption">
@@ -1345,6 +1428,26 @@
         meanSens: document.getElementById("meanSens"),
         condSens: document.getElementById("condSens"),
         limitSens: document.getElementById("limitSens"),
+        // Task 5 Backtest elements
+        backtestWindowSelect: document.getElementById("backtestWindowSelect"),
+        btUnavailableBox: document.getElementById("btUnavailableBox"),
+        btContentWrap: document.getElementById("btContentWrap"),
+        btEvalPeriod: document.getElementById("btEvalPeriod"),
+        btEqCoverageSummary: document.getElementById("btEqCoverageSummary"),
+        btEwmaCoverageSummary: document.getElementById("btEwmaCoverageSummary"),
+        btEqKupiecBadge: document.getElementById("btEqKupiecBadge"),
+        btEqBreachCount: document.getElementById("btEqBreachCount"),
+        btEqExcessSummary: document.getElementById("btEqExcessSummary"),
+        btEwmaKupiecBadge: document.getElementById("btEwmaKupiecBadge"),
+        btEwmaBreachCount: document.getElementById("btEwmaBreachCount"),
+        btEwmaExcessSummary: document.getElementById("btEwmaExcessSummary"),
+        btWarningsBox: document.getElementById("btWarningsBox"),
+        btWarningsList: document.getElementById("btWarningsList"),
+        backtestShockTbody: document.getElementById("backtestShockTbody"),
+        backtestShockMobileCards: document.getElementById("backtestShockMobileCards"),
+        meanBt: document.getElementById("meanBt"),
+        condBt: document.getElementById("condBt"),
+        limitBt: document.getElementById("limitBt"),
       };
 
       const jpyFormatter = new Intl.NumberFormat("ja-JP", { maximumFractionDigits: 0 });
@@ -1420,6 +1523,13 @@
         el.riskContribMobileCards.innerHTML = '<div class="holding-card num-na">算出不可：入力エラーを解消してください</div>';
         el.sensitivityTbody.innerHTML = '<tr><td colspan="7" class="num-na">算出不可：入力エラーを解消してください</td></tr>';
         el.sensitivityMobileCards.innerHTML = '<div class="holding-card num-na">算出不可：入力エラーを解消してください</div>';
+        el.btEvalPeriod.textContent = "算出不可";
+        el.btEqCoverageSummary.textContent = "—";
+        el.btEwmaCoverageSummary.textContent = "—";
+        el.btEqBreachCount.textContent = "算出不可";
+        el.btEwmaBreachCount.textContent = "算出不可";
+        el.backtestShockTbody.innerHTML = '<tr><td colspan="7" class="num-na">算出不可：入力エラーを解消してください</td></tr>';
+        el.backtestShockMobileCards.innerHTML = '<div class="holding-card num-na">算出不可：入力エラーを解消してください</div>';
       }
 
       function showError(message) {
@@ -1698,7 +1808,127 @@
         }).join("");
       }
 
-      function renderResult(data, historicalRisk) {
+      function renderBacktest(bt) {
+        if (!bt) {
+          el.btUnavailableBox.style.display = "none";
+          el.btContentWrap.style.display = "block";
+          el.btEvalPeriod.textContent = "算出不可";
+          el.btEqCoverageSummary.textContent = "—";
+          el.btEwmaCoverageSummary.textContent = "—";
+          return;
+        }
+
+        el.meanBt.textContent = bt.meaning || "—";
+        el.condBt.textContent = bt.conditions || "—";
+        el.limitBt.textContent = bt.limitations || "—";
+
+        if (!bt.is_available) {
+          el.btUnavailableBox.innerHTML =
+            "<strong>バックテスト算出不可：</strong>" +
+            escapeHtml(bt.unavailable_reason || "観測日数が推定窓以下のため事後検証できません。");
+          el.btUnavailableBox.style.display = "block";
+          el.btContentWrap.style.display = "none";
+          return;
+        }
+
+        el.btUnavailableBox.style.display = "none";
+        el.btContentWrap.style.display = "block";
+
+        const eq = bt.equal_stats;
+        const ew = bt.ewma_stats;
+
+        el.btEvalPeriod.textContent =
+          bt.eval_start_date + " 〜 " + bt.eval_end_date +
+          "（" + bt.evaluation_days + "営業日・推定窓 " + bt.estimation_window + "日）";
+        el.btEqCoverageSummary.textContent =
+          formatPercent(eq.empirical_coverage_rate, false) +
+          "（超過 " + eq.exceedance_count + "回 / 期待 " + eq.expected_exceedances.toFixed(1) + "回）";
+        el.btEwmaCoverageSummary.textContent =
+          formatPercent(ew.empirical_coverage_rate, false) +
+          "（超過 " + ew.exceedance_count + "回 / 期待 " + ew.expected_exceedances.toFixed(1) + "回）";
+
+        el.btEqKupiecBadge.className = eq.kupiec_reject_5pct ? "badge badge-warn" : "badge badge-hist";
+        el.btEqKupiecBadge.textContent = eq.kupiec_reject_5pct
+          ? "⚠ 5%水準棄却 (p=" + eq.kupiec_p_value.toFixed(3) + ")"
+          : "Kupiec p=" + eq.kupiec_p_value.toFixed(3);
+        el.btEqBreachCount.textContent =
+          "超過 " + eq.exceedance_count + "日 / " + eq.evaluation_days + "日（" +
+          formatPercent(eq.empirical_exceedance_rate, false) + "）";
+        el.btEqExcessSummary.textContent =
+          "最大未カバー超過損：" + formatJpy(eq.max_uncovered_excess_jpy, false) +
+          " ／ 超過日平均：" + formatJpy(eq.mean_uncovered_excess_on_breach_jpy, false) +
+          "（LR=" + eq.kupiec_lr_uc.toFixed(2) + "）";
+
+        el.btEwmaKupiecBadge.className = ew.kupiec_reject_5pct ? "badge badge-warn" : "badge badge-hist";
+        el.btEwmaKupiecBadge.textContent = ew.kupiec_reject_5pct
+          ? "⚠ 5%水準棄却 (p=" + ew.kupiec_p_value.toFixed(3) + ")"
+          : "Kupiec p=" + ew.kupiec_p_value.toFixed(3);
+        el.btEwmaBreachCount.textContent =
+          "超過 " + ew.exceedance_count + "日 / " + ew.evaluation_days + "日（" +
+          formatPercent(ew.empirical_exceedance_rate, false) + "）";
+        el.btEwmaExcessSummary.textContent =
+          "最大未カバー超過損：" + formatJpy(ew.max_uncovered_excess_jpy, false) +
+          " ／ 超過日平均：" + formatJpy(ew.mean_uncovered_excess_on_breach_jpy, false) +
+          "（LR=" + ew.kupiec_lr_uc.toFixed(2) + "）";
+
+        if (bt.warnings && bt.warnings.length > 0) {
+          el.btWarningsList.innerHTML = bt.warnings.map((w) => "<li>" + escapeHtml(w) + "</li>").join("");
+          el.btWarningsBox.style.display = "block";
+        } else {
+          el.btWarningsBox.style.display = "none";
+        }
+
+        const rows = bt.worst_shock_days || [];
+        el.backtestShockTbody.innerHTML = rows.map((r) => {
+          const lossPnl = -r.actual_loss_jpy;
+          const covStr = r.var_coverage_ratio === null ? "—" : formatPercent(r.var_coverage_ratio, false);
+          const multStr = r.loss_to_var_multiple === null ? "" : "（VaRの " + r.loss_to_var_multiple.toFixed(2) + "倍）";
+          const statusBadge = r.is_exceedance
+            ? '<span class="badge badge-warn">VaR超過</span>'
+            : '<span class="badge badge-hist">カバー内</span>';
+          const excessStr = r.is_exceedance
+            ? '<span class="num-loss"><strong>-' + jpyFormatter.format(Math.round(r.uncovered_excess_loss_jpy)) + '円</strong></span>'
+            : '<span class="num-gain">0円</span>';
+          return (
+            "<tr>" +
+              "<td><strong>#" + r.rank + " " + escapeHtml(r.date) + "</strong></td>" +
+              '<td class="num ' + pnlColorClass(lossPnl) + '"><strong>' + formatJpy(lossPnl, true) + '</strong><span class="native-sub">' + formatPercent(r.actual_return_jpy, true) + "</span></td>" +
+              '<td class="num"><span class="' + pnlColorClass(r.local_equity_pnl_jpy) + '">' + formatJpy(r.local_equity_pnl_jpy, true) + '</span><span class="native-sub">為替+交差 ' + formatJpy(r.fx_and_cross_pnl_jpy, true) + "</span></td>" +
+              '<td class="num">' + formatJpy(r.prior_var_jpy, false) + '<span class="native-sub">ES ' + formatJpy(r.prior_es_jpy, false) + "</span></td>" +
+              '<td class="num">' + formatJpy(r.prior_ewma_var_jpy, false) + '<span class="native-sub">' + (r.is_ewma_exceedance ? "EWMA超過" : "EWMAカバー") + "</span></td>" +
+              '<td class="num"><strong>' + covStr + '</strong><span class="native-sub">' + escapeHtml(multStr) + "</span></td>" +
+              '<td class="num">' + excessStr + "<br>" + statusBadge + "</td>" +
+            "</tr>"
+          );
+        }).join("");
+
+        el.backtestShockMobileCards.innerHTML = rows.map((r) => {
+          const lossPnl = -r.actual_loss_jpy;
+          const covStr = r.var_coverage_ratio === null ? "—" : formatPercent(r.var_coverage_ratio, false);
+          const statusBadge = r.is_exceedance
+            ? '<span class="badge badge-warn">VaR超過</span>'
+            : '<span class="badge badge-hist">カバー内</span>';
+          const excessStr = r.is_exceedance
+            ? "-" + jpyFormatter.format(Math.round(r.uncovered_excess_loss_jpy)) + "円"
+            : "0円（完全カバー）";
+          return (
+            '<div class="holding-card">' +
+              '<div class="holding-card-head">' +
+                '<div><div class="holding-card-name">#' + r.rank + " " + escapeHtml(r.date) + "</div>" + statusBadge + "</div>" +
+                '<div class="holding-card-pnl ' + pnlColorClass(lossPnl) + '">' + formatJpy(lossPnl, true) + '<div class="kpi-sub">' + formatPercent(r.actual_return_jpy, true) + "</div></div>" +
+              "</div>" +
+              '<div class="holding-card-grid">' +
+                '<div class="holding-card-metric"><span class="m-label">前日等重み 95% VaR</span><span class="m-val">' + formatJpy(r.prior_var_jpy, false) + "</span></div>" +
+                '<div class="holding-card-metric"><span class="m-label">前日 EWMA 95% VaR</span><span class="m-val">' + formatJpy(r.prior_ewma_var_jpy, false) + "</span></div>" +
+                '<div class="holding-card-metric"><span class="m-label">VaR カバー率</span><span class="m-val">' + covStr + "</span></div>" +
+                '<div class="holding-card-metric"><span class="m-label">未カバー超過損</span><span class="m-val ' + (r.is_exceedance ? "num-loss" : "num-gain") + '">' + excessStr + "</span></div>" +
+              "</div>" +
+            "</div>"
+          );
+        }).join("");
+      }
+
+      function renderResult(data, historicalRisk, backtestData) {
         clearError();
         const s = data.summary;
         const sc = data.scenario;
@@ -1797,6 +2027,7 @@
         el.metaValuationAsOf.textContent = data.valuation_as_of;
 
         renderHistoricalRisk(historicalRisk || data.historical_risk);
+        renderBacktest(backtestData || data.backtest);
       }
 
       async function requestCalculation() {
@@ -1804,6 +2035,7 @@
           data_mode: state.dataMode,
           valuation_as_of: el.asOfInput.value,
           usdjpy: parseOptionalNumber(el.usdjpyInput.value),
+          backtest_window: Number(el.backtestWindowSelect.value) || 60,
           shocks: {
             us_equity_shock: parsePercentInputToDecimal(el.usShockInput.value),
             jp_equity_shock: parsePercentInputToDecimal(el.jpShockInput.value),
@@ -1829,7 +2061,7 @@
             showError(data.message || "試算エラーが発生しました。");
             return;
           }
-          renderResult(data, data.historical_risk);
+          renderResult(data, data.historical_risk, data.backtest);
         } catch (err) {
           showError("ローカルPythonサーバへの通信に失敗しました：" + String(err));
         }
@@ -1942,6 +2174,7 @@
       el.asOfInput.addEventListener("input", scheduleCalculation);
       el.recalcBtn.addEventListener("click", requestCalculation);
       el.applyHoldingsBtn.addEventListener("click", requestCalculation);
+      el.backtestWindowSelect.addEventListener("change", requestCalculation);
 
       el.addHoldingBtn.addEventListener("click", () => {
         if (state.dataMode !== "local") return;
@@ -2011,7 +2244,7 @@
           state.scenarioLabel = data.initial_result.scenario.label;
           updateModeChrome();
           renderHoldingsEditor();
-          renderResult(data.initial_result, data.historical_risk);
+          renderResult(data.initial_result, data.historical_risk, data.backtest);
         } catch (err) {
           showError("初期データの読み込みに失敗しました：" + String(err));
         }

@@ -12,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Optional
 
+from risklens.backtest import run_historical_var_backtest, var_backtest_to_dict
 from risklens.jpy_returns import resolve_synthetic_history_for_holdings
 from risklens.local_loader import LocalPortfolioBundle
 from risklens.risk_metrics import (
@@ -34,6 +35,7 @@ ALLOWED_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 WEB_DIR = Path(__file__).resolve().parent / "web"
 SHOCK_HTML_PATH = WEB_DIR / "shock.html"
 MAX_REQUEST_BYTES = 1_048_576  # 1 MiB safety limit for local JSON payloads
+DEFAULT_BACKTEST_WINDOW = 60
 
 
 def _can_satisfy_from_local_prices(
@@ -54,14 +56,31 @@ def _can_satisfy_from_local_prices(
     return True
 
 
-def _build_historical_risk_dict(
+def _parse_backtest_window(raw_window: Any) -> int:
+    if raw_window is None or raw_window == "":
+        return DEFAULT_BACKTEST_WINDOW
+    if isinstance(raw_window, bool):
+        raise ShockCalculationError("backtest_window は整数で指定してください。")
+    try:
+        win = int(raw_window)
+    except (TypeError, ValueError) as exc:
+        raise ShockCalculationError(f"backtest_window が不正です: {raw_window!r}") from exc
+    if win < 10 or win > 250:
+        raise ShockCalculationError(
+            f"backtest_window は 10〜250 営業日の範囲で指定してください: {win}"
+        )
+    return win
+
+
+def _build_historical_and_backtest_dicts(
     holdings: Any,
     *,
     usdjpy: Any,
     data_mode: Any,
     shock_result: Any,
     local_bundle: Optional[LocalPortfolioBundle] = None,
-) -> dict[str, Any]:
+    backtest_window: int = DEFAULT_BACKTEST_WINDOW,
+) -> tuple[dict[str, Any], dict[str, Any]]:
     # Strict separation: DEMO mode NEVER reads local price history files.
     if data_mode == DataMode.LOCAL and _can_satisfy_from_local_prices(holdings, local_bundle):
         assert local_bundle is not None and local_bundle.price_bundle is not None
@@ -79,22 +98,28 @@ def _build_historical_risk_dict(
             is_synthetic_history=False,
             extra_warnings=local_bundle.warnings,
         )
-        return historical_risk_to_dict(report)
+    else:
+        price_map, fx_history, source_label, proxy_warnings = resolve_synthetic_history_for_holdings(
+            holdings, data_mode
+        )
+        report = compute_historical_risk_report(
+            holdings,
+            price_map,
+            usdjpy_spot=usdjpy,
+            usdjpy_history=fx_history,
+            shock_result=shock_result,
+            history_source_label=source_label,
+            is_synthetic_history=True,
+            extra_warnings=proxy_warnings,
+        )
 
-    price_map, fx_history, source_label, proxy_warnings = resolve_synthetic_history_for_holdings(
-        holdings, data_mode
-    )
-    report = compute_historical_risk_report(
+    bt_report = run_historical_var_backtest(
+        report.panel,
         holdings,
-        price_map,
-        usdjpy_spot=usdjpy,
-        usdjpy_history=fx_history,
-        shock_result=shock_result,
-        history_source_label=source_label,
-        is_synthetic_history=True,
-        extra_warnings=proxy_warnings,
+        estimation_window=backtest_window,
+        confidence_level=0.95,
     )
-    return historical_risk_to_dict(report)
+    return historical_risk_to_dict(report), var_backtest_to_dict(bt_report)
 
 
 def build_initial_payload(
@@ -115,7 +140,7 @@ def build_initial_payload(
         data_mode=demo["data_mode"],
         valuation_as_of=demo["valuation_as_of"],
     )
-    demo_hist_dict = _build_historical_risk_dict(
+    demo_hist_dict, demo_bt_dict = _build_historical_and_backtest_dicts(
         demo["holdings"],
         usdjpy=demo["usdjpy"],
         data_mode=demo["data_mode"],
@@ -128,6 +153,7 @@ def build_initial_payload(
             "presets": presets_to_list(),
             "initial_result": result_to_dict(demo_result),
             "historical_risk": demo_hist_dict,
+            "backtest": demo_bt_dict,
             "has_local_bundle": False,
         }
 
@@ -139,7 +165,7 @@ def build_initial_payload(
         data_mode=DataMode.LOCAL,
         valuation_as_of=local_bundle.effective_as_of,
     )
-    local_hist_dict = _build_historical_risk_dict(
+    local_hist_dict, local_bt_dict = _build_historical_and_backtest_dicts(
         snap.holdings,
         usdjpy=local_bundle.effective_usdjpy,
         data_mode=DataMode.LOCAL,
@@ -150,10 +176,12 @@ def build_initial_payload(
         "presets": presets_to_list(),
         "initial_result": result_to_dict(local_result),
         "historical_risk": local_hist_dict,
+        "backtest": local_bt_dict,
         "has_local_bundle": True,
         "demo_fallback": {
             "initial_result": result_to_dict(demo_result),
             "historical_risk": demo_hist_dict,
+            "backtest": demo_bt_dict,
         },
     }
 
@@ -237,6 +265,9 @@ class ShockRequestHandler(BaseHTTPRequestHandler):
 
         try:
             holdings, scenario, usdjpy, data_mode, as_of = parse_calculation_request(payload)
+            bt_win = _parse_backtest_window(
+                payload.get("backtest_window") if isinstance(payload, dict) else None
+            )
             result = calculate_shock(
                 holdings=holdings,
                 scenario=scenario,
@@ -244,12 +275,13 @@ class ShockRequestHandler(BaseHTTPRequestHandler):
                 data_mode=data_mode,
                 valuation_as_of=as_of,
             )
-            hist_dict = _build_historical_risk_dict(
+            hist_dict, bt_dict = _build_historical_and_backtest_dicts(
                 holdings,
                 usdjpy=usdjpy,
                 data_mode=data_mode,
                 shock_result=result,
                 local_bundle=self._local_bundle,
+                backtest_window=bt_win,
             )
         except ShockCalculationError as exc:
             self._send_json(
@@ -260,6 +292,7 @@ class ShockRequestHandler(BaseHTTPRequestHandler):
 
         body = result_to_dict(result)
         body["historical_risk"] = hist_dict
+        body["backtest"] = bt_dict
         self._send_json(HTTPStatus.OK, body)
 
 

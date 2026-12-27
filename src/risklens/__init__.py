@@ -4,6 +4,14 @@ Note: `gs_quant_adapter` is intentionally NOT imported here so that importing
 `risklens` never pulls in `gs_quant` unless explicitly requested.
 """
 
+from risklens.backtest import (
+    ModelBacktestStats,
+    ShockDayBacktestRow,
+    VarBacktestReport,
+    compute_kupiec_pof_test,
+    run_historical_var_backtest,
+    var_backtest_to_dict,
+)
 from risklens.jpy_returns import (
     AlignedJpyReturnPanel,
     ReturnDefinition,
@@ -115,6 +123,7 @@ __all__ = [
     "MissingFxRateError",
     "MissingOrInvalidPriceError",
     "MissingPolicy",
+    "ModelBacktestStats",
     "ParsedPublicSeries",
     "ReturnDefinition",
     "ReturnKind",
@@ -124,10 +133,12 @@ __all__ = [
     "SensitivityRow",
     "SeriesNature",
     "ShockCalculationError",
+    "ShockDayBacktestRow",
     "ShockScenario",
     "ShockValuationResult",
     "SplitGlitchAnomaly",
     "UnprotectedLocalDataPathError",
+    "VarBacktestReport",
     "VarEsResult",
     "VolatilityUnit",
     "WorstDayAttribution",
@@ -140,6 +151,7 @@ __all__ = [
     "compute_exponential_volatility",
     "compute_historical_risk_report",
     "compute_historical_var_es",
+    "compute_kupiec_pof_test",
     "compute_max_drawdown_summary",
     "compute_returns",
     "compute_risk_contribution",
@@ -154,8 +166,10 @@ __all__ = [
     "load_local_portfolio_bundle",
     "load_local_price_history",
     "parse_yahoo_chart_payload",
+    "run_historical_var_backtest",
     "summarize_portfolio_distribution",
     "summarize_synthetic_demo_baseline",
-    "verify_report_with_independent_pandas",
+    "var_backtest_to_dict",
     "verify_local_data_path_safety",
+    "verify_report_with_independent_pandas",
 ]
