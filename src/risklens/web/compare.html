@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RiskLens | 銘柄比較</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1040px;padding:22px 14px;background:#edf3f4;color:#16364a;font:15px/1.6 system-ui;font-variant-numeric:tabular-nums}
+header,form,nav,.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+header,.row{justify-content:space-between}header{font-weight:bold;color:#086863}
+h1{font-size:26px;margin:20px 0 8px}h2{font-size:17px;margin:0 0 6px}
+section,aside{background:white;border-radius:14px;padding:17px;margin:14px 0}
+aside{background:#fff5dc;border-left:4px solid #d99930;font-size:14px}
+input,button,select{border-radius:8px;background:white;color:inherit;font:inherit;padding:9px;border:1px solid #96b0b6}
+button{cursor:pointer}button[type=submit]{background:#00665d;color:white}
+input{min-width:0;flex:1}small,output{color:#466171}output{display:block;margin-top:10px;overflow-wrap:anywhere;font-weight:bold}
+canvas{display:block;width:100%;height:245px}nav{font-size:13px;margin:10px 0}
+i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
+table{width:100%;font-size:14px;border-spacing:2px;text-align:right}
+td,th{padding:6px 2px}th:first-child{text-align:left;overflow-wrap:anywhere}
+#heat{table-layout:fixed;text-align:center}#heat td{border-radius:4px}
+#stats td,#stats th{border-bottom:1px solid #e6eced}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,410px),1fr));gap:12px}
+.grid section{margin:0;min-width:0}
+@media(max-width:520px){section{padding:12px 9px}table{font-size:12px}#heat{font-size:11px;border-spacing:1px}#heat td{padding:7px 0}canvas{height:215px}}
+</style>
+<header>RiskLens　/　円建て比較<button id="demo">合成デモ</button></header>
+<h1>銘柄比較と相関</h1>
+<form><input required aria-label="銘柄" value="AAPL,MSFT,7203.T,6758.T"><button type="submit">実価格で比較</button></form>
+<small>日米株 2〜8銘柄をカンマ区切りで入力。取得時に Yahoo Finance に送信します。</small>
+<output aria-live="polite"></output>
+<main hidden>
+<section><h2>円建て価格の推移</h2><small>共通の開始日を100とした指数</small><nav></nav><canvas id="paths"></canvas></section>
+<div class="grid">
+<section><h2>リターンの相関</h2><small>行と列の番号は上の凡例に対応　<span style="color:#ac441d">−1</span> ｜ 0 ｜ <span style="color:#007065">+1</span></small>
+<table id="heat"></table></section>
+<section><h2>過去の指標</h2><table id="stats"></table>
+<small>β米・β日 は NASDAQ総合・日経225 に対する感応度。ボラは年率、DD は最大下落率。算出不能は — 。</small></section>
+</div>
+<!--panels-->
+<aside><strong>集計の前提</strong><br>合成デモの銘柄と指数は架空です。実価格は株式の調整後終値と指数の履歴を使用し、米国系列はドル円で換算。全系列の共通日から最大250期間を取得し、欠損は補完しません。市場ごとに終値時刻が異なります。日次単純リターン、標本標準偏差、年252日、無リスク金利0%。相関やβは集計期間で変動します。</aside>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const colors=['#006b62','#b74129','#4f58c5','#b47606','#933d95','#377da0','#65812c','#423846'];
+const fmt=x=>Number.isFinite(x)?x.toFixed(2):'—';
+let data,demo;
+function graph(canvas,lines,labels,range){
+ const w=canvas.clientWidth,h=canvas.clientHeight,d=devicePixelRatio;
+ canvas.width=w*d;canvas.height=h*d;
+ const c=canvas.getContext('2d');c.scale(d,d);
+ const v=lines.flat().filter(Number.isFinite);
+ if(!v.length){c.fillText('観測数不足または分散ゼロ',10,30);return}
+ const [lo,hi]=range||[Math.min(...v),Math.max(...v)];
+ const y=a=>hi===lo?h/2:10+(hi-a)*(h-40)/(hi-lo);
+ const x=i=>48+i*(w-58)/Math.max(1,labels.length-1);
+ c.font='11px monospace';
+ for(let i=0;i<=4;i++){
+   const a=lo+(hi-lo)*i/4;
+   c.fillStyle='#e2ebec';c.fillRect(48,y(a),w-58,1);
+   c.fillStyle='#466171';c.fillText(fmt(a),1,y(a)+4,43);
+ }
+ c.fillText(labels[0],45,h-5);c.fillText(labels.at(-1),w-78,h-5);
+ lines.forEach((line,j)=>{
+   c.beginPath();c.strokeStyle=colors[j];c.lineWidth=1.6;
+   line.forEach((a,i)=>{
+     if(!Number.isFinite(a))return;
+     if(!Number.isFinite(line[i-1]))c.moveTo(x(i),y(a));else c.lineTo(x(i),y(a));
+     if(line.length<12||(!Number.isFinite(line[i-1])&&!Number.isFinite(line[i+1]))){
+       c.fillStyle=colors[j];c.fillRect(x(i)-2,y(a)-2,4,4);
+     }
+   });c.stroke();
+ });
+}
+function draw(){
+ if($('main').hidden)return;
+ graph($('#paths'),data.paths,data.dates);
+ document.dispatchEvent(new Event('drawPanels'));
+}
+function render(){
+ const names=data.names;
+ $('nav').innerHTML=names.map((s,i)=>'<span><i style="background:'+colors[i]+'"></i>'+(i+1)+' '+s+'</span>').join('');
+ $('#heat').innerHTML='<tr><th></th>'+names.map((s,i)=>'<th>'+(i+1)+'</th>').join('')+'</tr>'+
+ data.correlation.map((row,i)=>'<tr><th>'+(i+1)+'</th>'+row.map(x=>{
+   const color=x<0?'171,61,21':'0,107,98';
+   return '<td style="background:rgba('+color+','+Math.abs(x)+');color:'+(Math.abs(x)>.65?'white':'inherit')+'">'+fmt(x)+'</td>';
+ }).join('')+'</tr>').join('');
+ $('#stats').innerHTML='<tr><th>銘柄</th><th>β米</th><th>β日</th><th>ボラ%</th><th>DD%</th><th>シャープ</th></tr>'+
+ names.map(s=>{
+   const m=data.metrics[s];
+   return '<tr><th>'+s+'</th>'+[m.beta['^IXIC'],m.beta['^N225'],100*m.vol,100*m.dd,m.sharpe].map(v=>'<td>'+fmt(v)+'</td>').join('')+'</tr>';
+ }).join('');
+ $('main').hidden=false;
+ document.dispatchEvent(new Event('newComparison'));
+ draw();
+}
+async function load(useDemo){
+ if($('#demo').disabled)return;
+ demo=useDemo;
+ document.querySelectorAll('button').forEach(b=>b.disabled=true);
+ $('main').hidden=true;$('output').textContent='集計中…';
+ try{
+   data=await (await fetch('/compare?'+(demo?'mode=demo':'symbols='+encodeURIComponent($('input').value)))).json();
+   if(data.error)throw Error(data.error);
+   $('output').textContent=(demo?'合成デモ（指数も合成）':'過去の実価格')+' ｜ '+data.dates[0]+' 〜 '+data.dates.at(-1)+' ・ '+(data.dates.length-1)+' 期間';
+   render();
+ }catch(e){$('output').textContent='集計エラー　'+e.message}
+ finally{document.querySelectorAll('button').forEach(b=>b.disabled=false)}
+}
+$('form').onsubmit=e=>{e.preventDefault();load(false)};
+$('#demo').onclick=()=>load(true);
+window.onresize=draw;load(true);
+</script></html>
