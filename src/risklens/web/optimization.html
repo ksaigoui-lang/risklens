@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RiskLens | 配分比較</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:20px 14px;max-width:960px;background:#edf3f4;color:#153449;font:15px/1.6 system-ui;font-variant-numeric:tabular-nums}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header{font-weight:bold;color:#09675d}h1{font-size:25px;margin:18px 0 4px}
+select{padding:8px;border:1px solid #94aaa9;border-radius:8px;background:white;font:inherit}
+section,aside{border-radius:14px;background:white;margin:12px 0;padding:16px}
+aside{background:#fff4d9;border-left:4px solid #e4ae48;font-size:14px}
+h2{font-size:16px;margin:0 0 6px}small,output{color:#466071}
+nav{justify-content:flex-start;font-size:13px}canvas{display:block;width:100%;height:274px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 2px;border-bottom:1px solid #e2ebec;text-align:right}
+th:first-child{text-align:left}i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
+@media(max-width:550px){section{padding:12px 9px}table{font-size:12px}td,th{padding:8px 1px}canvas{height:240px}}
+</style>
+<header>RiskLens　/　合成デモ<label>期間　<select><option>125</option><option selected>250</option><option>500</option></select> 日</label></header>
+<h1>仮想ポートフォリオの配分比較</h1>
+<output aria-live="polite"></output>
+<aside><strong>試算の前提</strong>　実保有を含まない合成履歴。円建て日次単純リターンの算術平均と標本共分散を年率換算（252日）。無リスク金利0%、空売りなし、合計100%。同じ期間で推定・評価しており、特に平均の推定誤差で配分が大きく変わります。</aside>
+<main hidden>
+<section><h2>効率的フロンティア</h2>
+<small>縦軸　過去平均リターン（年率 %）</small>
+<canvas aria-label="年率ボラティリティと過去平均リターンの散布図"></canvas>
+<small>横軸　ボラティリティ（年率 %）</small><nav></nav>
+</section>
+<section><h2>配分比率（%）</h2><table id="weights"></table>
+<small>米A・米B・日A・日B は合成銘柄。現在配分も仮想です。</small></section>
+<section><h2>日次損失額と年率指標</h2><table id="risk"></table>
+<small>仮想元本100万円、毎期固定比率、為替ヘッジなし。VaR・ES は95%ヒストリカル法（円）。短期ほど尾部の観測数が少なくなります。</small></section>
+<section><h2>分散へのリスク寄与率（%）</h2><table id="contributions"></table>
+<small>表示値は四捨五入のため合計が100%と異なる場合があります。</small></section>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const plans=[
+ ['minimum','最小分散','#007568'],['sharpe','最大シャープ','#bd4b21'],
+ ['parity','リスク均等','#8152bb'],['equal','等ウェイト','#216dc3'],['current','現在（仮）','#885417']
+];
+let data;
+const pct=x=>(100*x).toFixed(1);
+const dot=c=>'<i style="background:'+c+'"></i>';
+function draw(){
+ if($('main').hidden)return;
+ const el=$('canvas'),w=el.clientWidth,h=el.clientHeight,d=devicePixelRatio;
+ el.width=w*d;el.height=h*d;
+ const c=el.getContext('2d');c.scale(d,d);
+ const points=data.frontier.concat(plans.map(([k])=>data[k]));
+ function extent(k){
+   const a=points.map(p=>p[k]);
+   return [Math.min(...a),Math.max(...a)-Math.min(...a)||.01];
+ }
+ const [x0,dx]=extent('volatility'),[y0,dy]=extent('return');
+ const x=t=>52+t*(w-78),y=t=>h-32-t*(h-50);
+ c.font='11px monospace';
+ for(let i=0;i<=4;i++){
+   const t=i/4;
+   c.fillStyle='#dce7e9';c.fillRect(46,y(t),w-60,1);
+   c.fillStyle='#446173';c.textAlign='right';c.fillText(pct(y0+t*dy),41,y(t)+4);
+   c.textAlign='center';c.fillText(pct(x0+t*dx),x(t),h-7);
+ }
+ function mark(p,r,color){
+   c.beginPath();c.arc(x((p.volatility-x0)/dx),y((p.return-y0)/dy),r,0,2*Math.PI);
+   c.fillStyle=color;c.fill();
+ }
+ data.frontier.forEach(p=>mark(p,2.4,'#8da6b2'));
+ plans.forEach(([k,,color])=>mark(data[k],5,color));
+}
+function table(id,head,values){
+ $(id).innerHTML='<thead><tr><th>配分案</th>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+
+ plans.map(([k,label,color])=>'<tr><th>'+dot(color)+label+'</th>'+values(data[k]).map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody>';
+}
+async function load(){
+ $('select').disabled=true;$('main').hidden=true;$('output').textContent='計算中…';
+ try{
+   data=await (await fetch('/analysis?days='+$('select').value)).json();
+   if(data.error)throw Error(data.error);
+   $('output').textContent='合成期間　'+data.start+' 〜 '+data.end;
+   $('nav').innerHTML=plans.map(([,label,color])=>'<span>'+dot(color)+label+'</span>').join('');
+   for(const key of ['weights','contributions'])table('#'+key,['米A','米B','日A','日B'],p=>p[key].map(pct));
+   table('#risk',['平均%','ボラ%','VaR','ES'],p=>[pct(p.return),pct(p.volatility),p.var.toLocaleString('ja'),p.es.toLocaleString('ja')]);
+   $('main').hidden=false;draw();
+ }catch(e){$('output').textContent='計算エラー　'+e.message}
+ finally{$('select').disabled=false}
+}
+window.onresize=draw;$('select').onchange=load;load();
+</script></html>
