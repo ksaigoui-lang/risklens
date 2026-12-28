@@ -13,6 +13,14 @@ from pathlib import Path
 from typing import Any, Optional
 
 from risklens.backtest import run_historical_var_backtest, var_backtest_to_dict
+from risklens.compound_stress import (
+    COMPOUND_STRESS_PRESETS,
+    CompoundStressScenario,
+    calculate_compound_stress,
+    compound_presets_to_list,
+    compound_result_to_dict,
+    parse_compound_stress_subrequest,
+)
 from risklens.jpy_returns import resolve_synthetic_history_for_holdings
 from risklens.local_loader import LocalPortfolioBundle
 from risklens.risk_metrics import (
@@ -122,6 +130,17 @@ def _build_historical_and_backtest_dicts(
     return historical_risk_to_dict(report), var_backtest_to_dict(bt_report)
 
 
+def _default_compound_scenario() -> CompoundStressScenario:
+    p = COMPOUND_STRESS_PRESETS[0]  # 金利+1%＋円高10%（金利上昇・円高複合）
+    return CompoundStressScenario(
+        us_equity_shock=p.us_equity_shock,
+        jp_equity_shock=p.jp_equity_shock,
+        fx_shock=p.fx_shock,
+        interest_rate_shock=p.interest_rate_shock,
+        label=p.label,
+    )
+
+
 def build_initial_payload(
     local_bundle: Optional[LocalPortfolioBundle] = None,
 ) -> dict[str, Any]:
@@ -133,9 +152,18 @@ def build_initial_payload(
         fx_shock=0.0,
         label="ショックなし（全0%）",
     )
+    default_compound_sc = _default_compound_scenario()
+
     demo_result = calculate_shock(
         holdings=demo["holdings"],
         scenario=initial_scenario,
+        usdjpy=demo["usdjpy"],
+        data_mode=demo["data_mode"],
+        valuation_as_of=demo["valuation_as_of"],
+    )
+    demo_compound = calculate_compound_stress(
+        holdings=demo["holdings"],
+        scenario=default_compound_sc,
         usdjpy=demo["usdjpy"],
         data_mode=demo["data_mode"],
         valuation_as_of=demo["valuation_as_of"],
@@ -151,7 +179,9 @@ def build_initial_payload(
     if local_bundle is None:
         return {
             "presets": presets_to_list(),
+            "compound_presets": compound_presets_to_list(),
             "initial_result": result_to_dict(demo_result),
+            "compound_stress": compound_result_to_dict(demo_compound),
             "historical_risk": demo_hist_dict,
             "backtest": demo_bt_dict,
             "has_local_bundle": False,
@@ -165,6 +195,13 @@ def build_initial_payload(
         data_mode=DataMode.LOCAL,
         valuation_as_of=local_bundle.effective_as_of,
     )
+    local_compound = calculate_compound_stress(
+        holdings=snap.holdings,
+        scenario=default_compound_sc,
+        usdjpy=local_bundle.effective_usdjpy,
+        data_mode=DataMode.LOCAL,
+        valuation_as_of=local_bundle.effective_as_of,
+    )
     local_hist_dict, local_bt_dict = _build_historical_and_backtest_dicts(
         snap.holdings,
         usdjpy=local_bundle.effective_usdjpy,
@@ -174,12 +211,15 @@ def build_initial_payload(
     )
     return {
         "presets": presets_to_list(),
+        "compound_presets": compound_presets_to_list(),
         "initial_result": result_to_dict(local_result),
+        "compound_stress": compound_result_to_dict(local_compound),
         "historical_risk": local_hist_dict,
         "backtest": local_bt_dict,
         "has_local_bundle": True,
         "demo_fallback": {
             "initial_result": result_to_dict(demo_result),
+            "compound_stress": compound_result_to_dict(demo_compound),
             "historical_risk": demo_hist_dict,
             "backtest": demo_bt_dict,
         },
@@ -268,10 +308,23 @@ class ShockRequestHandler(BaseHTTPRequestHandler):
             bt_win = _parse_backtest_window(
                 payload.get("backtest_window") if isinstance(payload, dict) else None
             )
+            compound_sc, compound_sens = parse_compound_stress_subrequest(
+                payload.get("compound_stress") if isinstance(payload, dict) else None,
+                holdings,
+                data_mode=data_mode,
+            )
             result = calculate_shock(
                 holdings=holdings,
                 scenario=scenario,
                 usdjpy=usdjpy,
+                data_mode=data_mode,
+                valuation_as_of=as_of,
+            )
+            compound_res = calculate_compound_stress(
+                holdings=holdings,
+                scenario=compound_sc,
+                usdjpy=usdjpy,
+                sensitivities=compound_sens,
                 data_mode=data_mode,
                 valuation_as_of=as_of,
             )
@@ -291,6 +344,7 @@ class ShockRequestHandler(BaseHTTPRequestHandler):
             return
 
         body = result_to_dict(result)
+        body["compound_stress"] = compound_result_to_dict(compound_res)
         body["historical_risk"] = hist_dict
         body["backtest"] = bt_dict
         self._send_json(HTTPStatus.OK, body)

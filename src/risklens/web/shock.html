@@ -567,6 +567,46 @@
       margin-bottom: 12px;
     }
 
+    .compound-controls-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .factor-chips-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+      margin-bottom: 12px;
+    }
+
+    .sens-editor-details {
+      margin: 10px 0 12px;
+      background: #ffffff;
+      border: 1px solid #fcd34d;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.84rem;
+    }
+
+    .sens-editor-details summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--assump-badge-fg);
+      user-select: none;
+    }
+
+    .sens-editor-row {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr;
+      gap: 8px;
+      align-items: center;
+      padding: 6px 0;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
     .preset-row {
       display: flex;
       flex-wrap: wrap;
@@ -806,7 +846,8 @@
         grid-template-columns: 1fr;
       }
 
-      .shock-controls-grid {
+      .shock-controls-grid,
+      .compound-controls-grid {
         grid-template-columns: 1fr;
       }
 
@@ -814,7 +855,9 @@
         grid-template-columns: 1fr;
       }
 
-      .factor-chips {
+      .factor-chips,
+      .factor-chips-4,
+      .sens-editor-row {
         grid-template-columns: 1fr;
       }
 
@@ -1022,6 +1065,109 @@
         </table>
       </div>
       <div id="breakdownMobileCards" class="mobile-cards"></div>
+    </section>
+
+    <!-- TASK 6 SECTION: Extended Multi-Factor Compound Stress Testing (Rates + FX + Equity + Holding Contributions) -->
+    <section class="card tone-assumption" id="compoundStressSection" aria-label="拡張ストレステスト：複合シナリオと保有銘柄別の寄与分解">
+      <div class="card-header">
+        <h2 class="card-title">拡張ストレステスト：複合シナリオ（金利・為替・株）と保有銘柄別の寄与分解 <span class="badge badge-assump">複合ストレス仮定</span></h2>
+        <span class="subtitle" id="compoundActiveLabel">金利+1%＋円高10%（金利上昇・円高複合）</span>
+      </div>
+
+      <div class="preset-row" style="margin-bottom: 10px;">
+        <div class="preset-buttons" id="compoundPresetButtons"></div>
+      </div>
+
+      <div class="compound-controls-grid">
+        <div class="field">
+          <label for="compRateShockInput">市場金利の変動幅（+1 = 金利+1%）</label>
+          <div class="input-unit-wrap">
+            <input id="compRateShockInput" type="number" step="0.1" min="-20" max="50" value="1" />
+            <span class="input-unit">%pt</span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="compFxShockInput">USD/JPY 変化率（-10 = 円高10%）</label>
+          <div class="input-unit-wrap">
+            <input id="compFxShockInput" type="number" step="0.5" min="-100" value="-10" />
+            <span class="input-unit">%</span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="compUsShockInput">米国株市場ショック</label>
+          <div class="input-unit-wrap">
+            <input id="compUsShockInput" type="number" step="0.5" min="-100" value="0" />
+            <span class="input-unit">%</span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="compJpShockInput">国内株市場ショック</label>
+          <div class="input-unit-wrap">
+            <input id="compJpShockInput" type="number" step="0.5" min="-100" value="0" />
+            <span class="input-unit">%</span>
+          </div>
+        </div>
+      </div>
+
+      <details class="sens-editor-details" id="compoundSensDetails">
+        <summary>銘柄別の感応度パラメータ（対市場ベータ β ／ 金利+1%あたり現地価格感応度）を確認・調整</summary>
+        <div style="margin-top:8px; font-size:0.78rem; color:var(--muted);">
+          例：金利感応度 <code>-5.0</code> は金利+1%で現地価格 <code>-5.0%</code>（デュレーション5年相当）、金融株等の <code>+2.0</code> は金利+1%で <code>+2.0%</code> 上昇を表します（円現金は元本変動0固定）。
+        </div>
+        <div id="compoundSensEditorList" style="margin-top:6px;"></div>
+      </details>
+
+      <div class="kpi-grid" style="margin-top: 8px;">
+        <div class="kpi-box kpi-primary">
+          <div class="kpi-label">複合ストレス試算損益（円建て・4要因合計）</div>
+          <div class="kpi-value num-zero" id="compTotalPnl">—</div>
+          <div class="kpi-sub" id="compTotalReturn">評価総額比：— ／ ショック後総額：<span id="compPostTotal">—</span></div>
+        </div>
+      </div>
+
+      <div class="factor-chips-4">
+        <div class="factor-chip">
+          <div class="chip-label">① 株式市場（β）要因</div>
+          <div class="chip-value num-zero" id="compEqPnl">—</div>
+        </div>
+        <div class="factor-chip">
+          <div class="chip-label">② 金利変動要因</div>
+          <div class="chip-value num-zero" id="compRatePnl">—</div>
+        </div>
+        <div class="factor-chip">
+          <div class="chip-label">③ 為替（USD/JPY）要因</div>
+          <div class="chip-value num-zero" id="compFxPnl">—</div>
+        </div>
+        <div class="factor-chip">
+          <div class="chip-label">④ 複合交差項（現地×為替）</div>
+          <div class="chip-value num-zero" id="compCrossPnl">—</div>
+        </div>
+      </div>
+
+      <div class="desktop-table-wrap">
+        <table id="compoundBreakdownTable">
+          <thead>
+            <tr>
+              <th>銘柄・感応度（β / 金利1%）</th>
+              <th class="num">基準評価額（比率）</th>
+              <th class="num">① 株式要因</th>
+              <th class="num">② 金利要因</th>
+              <th class="num">③ 為替要因</th>
+              <th class="num">④ 交差項</th>
+              <th class="num">銘柄損益（率）</th>
+              <th class="num">全体損益寄与率（順位）</th>
+            </tr>
+          </thead>
+          <tbody id="compoundBreakdownTbody"></tbody>
+        </table>
+      </div>
+      <div id="compoundMobileCards" class="mobile-cards"></div>
+
+      <div class="explain-box" style="margin-top: 10px;">
+        <div class="explain-row"><strong>一言での意味:</strong><span id="meanComp">—</span></div>
+        <div class="explain-row"><strong>計算条件:</strong><span id="condComp">—</span></div>
+        <div class="explain-row explain-limit"><strong>言えないこと:</strong><span id="limitComp">—</span></div>
+      </div>
     </section>
 
     <!-- Holdings Input Panel (Fact / Local Input) -->
@@ -1339,6 +1485,10 @@
         localAsOf: "",
         holdings: [],
         scenarioLabel: "ショックなし（全0%）",
+        compoundScenarioLabel: "金利+1%＋円高10%（金利上昇・円高複合）",
+        compoundPresets: [],
+        demoSensBySymbol: {},
+        localSensBySymbol: {},
         debounceTimer: null,
       };
 
@@ -1448,6 +1598,26 @@
         meanBt: document.getElementById("meanBt"),
         condBt: document.getElementById("condBt"),
         limitBt: document.getElementById("limitBt"),
+        // Task 6 Compound Stress elements
+        compoundActiveLabel: document.getElementById("compoundActiveLabel"),
+        compoundPresetButtons: document.getElementById("compoundPresetButtons"),
+        compRateShockInput: document.getElementById("compRateShockInput"),
+        compFxShockInput: document.getElementById("compFxShockInput"),
+        compUsShockInput: document.getElementById("compUsShockInput"),
+        compJpShockInput: document.getElementById("compJpShockInput"),
+        compoundSensEditorList: document.getElementById("compoundSensEditorList"),
+        compTotalPnl: document.getElementById("compTotalPnl"),
+        compTotalReturn: document.getElementById("compTotalReturn"),
+        compPostTotal: document.getElementById("compPostTotal"),
+        compEqPnl: document.getElementById("compEqPnl"),
+        compRatePnl: document.getElementById("compRatePnl"),
+        compFxPnl: document.getElementById("compFxPnl"),
+        compCrossPnl: document.getElementById("compCrossPnl"),
+        compoundBreakdownTbody: document.getElementById("compoundBreakdownTbody"),
+        compoundMobileCards: document.getElementById("compoundMobileCards"),
+        meanComp: document.getElementById("meanComp"),
+        condComp: document.getElementById("condComp"),
+        limitComp: document.getElementById("limitComp"),
       };
 
       const jpyFormatter = new Intl.NumberFormat("ja-JP", { maximumFractionDigits: 0 });
@@ -1530,6 +1700,15 @@
         el.btEwmaBreachCount.textContent = "算出不可";
         el.backtestShockTbody.innerHTML = '<tr><td colspan="7" class="num-na">算出不可：入力エラーを解消してください</td></tr>';
         el.backtestShockMobileCards.innerHTML = '<div class="holding-card num-na">算出不可：入力エラーを解消してください</div>';
+        el.compTotalPnl.textContent = "算出不可";
+        el.compTotalPnl.className = "kpi-value num-na";
+        el.compTotalReturn.textContent = "—";
+        el.compEqPnl.textContent = "—";
+        el.compRatePnl.textContent = "—";
+        el.compFxPnl.textContent = "—";
+        el.compCrossPnl.textContent = "—";
+        el.compoundBreakdownTbody.innerHTML = '<tr><td colspan="8" class="num-na">算出不可：入力エラーを解消してください（欠損値は0で補完しません）</td></tr>';
+        el.compoundMobileCards.innerHTML = '<div class="holding-card num-na">算出不可：入力エラーを解消してください（欠損値は0で補完しません）</div>';
       }
 
       function showError(message) {
@@ -2028,9 +2207,187 @@
 
         renderHistoricalRisk(historicalRisk || data.historical_risk);
         renderBacktest(backtestData || data.backtest);
+        renderCompoundStress(data.compound_stress);
+      }
+
+      function activeSensMap() {
+        return state.dataMode === "demo" ? state.demoSensBySymbol : state.localSensBySymbol;
+      }
+
+      function ensureHoldingSensEntry(holding, idx) {
+        const sym = holding.symbol || ("LOCAL-" + (idx + 1));
+        const map = activeSensMap();
+        if (holding.asset_class === "jpy_cash") {
+          map[sym] = { equity_beta: 0, rate_sensitivity: 0 };
+        } else if (!map[sym]) {
+          map[sym] = { equity_beta: 1.0, rate_sensitivity: 0.0 };
+        }
+        return { sym, entry: map[sym] };
+      }
+
+      function renderCompoundSensEditor() {
+        const header =
+          '<div class="sens-editor-row editor-row-header">' +
+            "<div>銘柄名</div>" +
+            "<div>対市場ベータ（β）</div>" +
+            "<div>金利感応度（金利+1%時 現地変化%）</div>" +
+          "</div>";
+        const rows = state.holdings.map((h, idx) => {
+          const { sym, entry } = ensureHoldingSensEntry(h, idx);
+          const displayName = h.name || sym;
+          if (h.asset_class === "jpy_cash") {
+            return (
+              '<div class="sens-editor-row">' +
+                "<div><strong>" + escapeHtml(displayName) + '</strong> <span class="badge badge-cash">円現金</span></div>' +
+                '<div class="subtitle">β = 0（固定）</div>' +
+                '<div class="subtitle">0.0%（元本変動なし）</div>' +
+              "</div>"
+            );
+          }
+          return (
+            '<div class="sens-editor-row">' +
+              "<div><strong>" + escapeHtml(displayName) + "</strong></div>" +
+              '<div><input type="number" step="0.05" data-comp-sym="' + escapeHtml(sym) + '" data-comp-field="equity_beta" value="' + escapeHtml(entry.equity_beta) + '" aria-label="' + escapeHtml(displayName) + ' のベータ" /></div>' +
+              '<div class="input-unit-wrap"><input type="number" step="0.5" data-comp-sym="' + escapeHtml(sym) + '" data-comp-field="rate_sensitivity" value="' + escapeHtml(entry.rate_sensitivity) + '" aria-label="' + escapeHtml(displayName) + ' の金利感応度" /><span class="input-unit">%</span></div>' +
+            "</div>"
+          );
+        });
+        el.compoundSensEditorList.innerHTML = header + rows.join("");
+      }
+
+      function renderCompoundPresetButtons() {
+        el.compoundPresetButtons.innerHTML = state.compoundPresets.map((p, idx) => {
+          const cls = idx === 0 ? "btn btn-preset" : "btn btn-outline";
+          return (
+            '<button type="button" class="' + cls + '" data-comp-preset="' + escapeHtml(p.preset_id) + '">' +
+              escapeHtml(p.label) +
+            "</button>"
+          );
+        }).join("");
+      }
+
+      function renderCompoundStress(cs) {
+        if (!cs) return;
+        const s = cs.summary;
+        const sc = cs.scenario;
+
+        // Sync active sensitivity map with returned authoritative values
+        const map = activeSensMap();
+        cs.holdings.forEach((h) => {
+          map[h.symbol] = {
+            equity_beta: h.equity_beta,
+            rate_sensitivity: h.rate_sensitivity,
+          };
+        });
+        renderCompoundSensEditor();
+
+        el.compoundActiveLabel.textContent = sc.label || "カスタム複合シナリオ";
+        el.compTotalPnl.textContent = formatJpy(s.total_pnl_jpy, true);
+        el.compTotalPnl.className = "kpi-value " + pnlColorClass(s.total_pnl_jpy);
+        el.compTotalReturn.innerHTML =
+          "評価総額比：" + escapeHtml(formatPercent(s.total_return_jpy, true)) +
+          ' ／ ショック後総額：<span id="compPostTotal">' + escapeHtml(formatJpy(s.total_post_shock_value_jpy, false)) + "</span>";
+
+        const fmtFactorChip = (node, pnl, share) => {
+          const shareSub = share !== null && share !== undefined
+            ? "（寄与 " + formatPercent(share, share < 0) + "）"
+            : "";
+          node.textContent = formatJpy(pnl, true) + shareSub;
+          node.className = "chip-value " + pnlColorClass(pnl);
+        };
+        fmtFactorChip(el.compEqPnl, s.total_equity_pnl_jpy, s.equity_factor_share);
+        fmtFactorChip(el.compRatePnl, s.total_rate_pnl_jpy, s.rate_factor_share);
+        fmtFactorChip(el.compFxPnl, s.total_fx_pnl_jpy, s.fx_factor_share);
+        fmtFactorChip(el.compCrossPnl, s.total_cross_term_pnl_jpy, s.cross_factor_share);
+
+        const rowsHtml = cs.holdings.map((h) => {
+          const meta = ASSET_CLASS_META[h.asset_class] || ASSET_CLASS_META.jp_equity;
+          const sensSub = h.asset_class === "jpy_cash"
+            ? '<span class="native-sub">感応度 0（元本固定）</span>'
+            : '<span class="native-sub">β=' + Number(h.equity_beta).toFixed(2) + " ／ 金利1%時 " + (h.rate_sensitivity >= 0 ? "+" : "") + Number(h.rate_sensitivity).toFixed(1) + "%</span>";
+          const contribStr = h.pnl_contribution_share === null
+            ? "未定義（損益0）"
+            : formatPercent(h.pnl_contribution_share, h.pnl_contribution_share < 0);
+          const contribNote = h.pnl_contribution_share !== null && h.pnl_contribution_share < -1e-9
+            ? '<span class="native-sub num-gain">損失緩和（逆行寄与）</span>'
+            : '<span class="native-sub">損失順位 ' + h.loss_rank + "位</span>";
+          const contribClass = h.pnl_contribution_share === null
+            ? "num-zero"
+            : (h.pnl_contribution_share < -1e-9 ? "num-gain" : "");
+          return (
+            "<tr>" +
+              "<td><strong>" + escapeHtml(h.name) + '</strong> <span class="badge ' + meta.badgeClass + '">' + escapeHtml(meta.label) + "</span>" + sensSub + "</td>" +
+              '<td class="num">' + formatJpy(h.base_value_jpy, false) + '<span class="native-sub">' + formatPercent(h.portfolio_weight, false) + "</span></td>" +
+              '<td class="num ' + pnlColorClass(h.equity_pnl_jpy) + '">' + formatJpy(h.equity_pnl_jpy, true) + "</td>" +
+              '<td class="num ' + pnlColorClass(h.rate_pnl_jpy) + '">' + formatJpy(h.rate_pnl_jpy, true) + "</td>" +
+              '<td class="num ' + pnlColorClass(h.fx_pnl_jpy) + '">' + formatJpy(h.fx_pnl_jpy, true) + "</td>" +
+              '<td class="num ' + pnlColorClass(h.cross_term_pnl_jpy) + '">' + formatJpy(h.cross_term_pnl_jpy, true) + "</td>" +
+              '<td class="num ' + pnlColorClass(h.total_pnl_jpy) + '"><strong>' + formatJpy(h.total_pnl_jpy, true) + '</strong><span class="native-sub">' + formatPercent(h.total_return_jpy, true) + "</span></td>" +
+              '<td class="num ' + contribClass + '"><strong>' + contribStr + "</strong>" + contribNote + "</td>" +
+            "</tr>"
+          );
+        });
+
+        rowsHtml.push(
+          '<tr class="total-row">' +
+            "<td>ポートフォリオ合計</td>" +
+            '<td class="num">' + formatJpy(s.total_base_value_jpy, false) + '<span class="native-sub">100.00%</span></td>' +
+            '<td class="num ' + pnlColorClass(s.total_equity_pnl_jpy) + '">' + formatJpy(s.total_equity_pnl_jpy, true) + "</td>" +
+            '<td class="num ' + pnlColorClass(s.total_rate_pnl_jpy) + '">' + formatJpy(s.total_rate_pnl_jpy, true) + "</td>" +
+            '<td class="num ' + pnlColorClass(s.total_fx_pnl_jpy) + '">' + formatJpy(s.total_fx_pnl_jpy, true) + "</td>" +
+            '<td class="num ' + pnlColorClass(s.total_cross_term_pnl_jpy) + '">' + formatJpy(s.total_cross_term_pnl_jpy, true) + "</td>" +
+            '<td class="num ' + pnlColorClass(s.total_pnl_jpy) + '">' + formatJpy(s.total_pnl_jpy, true) + '<span class="native-sub">' + formatPercent(s.total_return_jpy, true) + "</span></td>" +
+            '<td class="num">' + (s.total_contribution_share === null ? "未定義" : formatPercent(s.total_contribution_share, false)) + "</td>" +
+          "</tr>"
+        );
+        el.compoundBreakdownTbody.innerHTML = rowsHtml.join("");
+
+        el.compoundMobileCards.innerHTML = cs.holdings.map((h) => {
+          const meta = ASSET_CLASS_META[h.asset_class] || ASSET_CLASS_META.jp_equity;
+          const contribStr = h.pnl_contribution_share === null
+            ? "未定義（損益0）"
+            : formatPercent(h.pnl_contribution_share, h.pnl_contribution_share < 0);
+          return (
+            '<div class="holding-card">' +
+              '<div class="holding-card-head">' +
+                '<div><div class="holding-card-name">' + escapeHtml(h.name) + '</div><span class="badge ' + meta.badgeClass + '">' + escapeHtml(meta.label) + "</span></div>" +
+                '<div class="holding-card-pnl ' + pnlColorClass(h.total_pnl_jpy) + '">' + formatJpy(h.total_pnl_jpy, true) + '<div class="kpi-sub">寄与率 ' + contribStr + "（#" + h.loss_rank + "）</div></div>" +
+              "</div>" +
+              '<div class="holding-card-grid">' +
+                '<div class="holding-card-metric"><span class="m-label">① 株式要因</span><span class="m-val ' + pnlColorClass(h.equity_pnl_jpy) + '">' + formatJpy(h.equity_pnl_jpy, true) + "</span></div>" +
+                '<div class="holding-card-metric"><span class="m-label">② 金利要因</span><span class="m-val ' + pnlColorClass(h.rate_pnl_jpy) + '">' + formatJpy(h.rate_pnl_jpy, true) + "</span></div>" +
+                '<div class="holding-card-metric"><span class="m-label">③ 為替要因</span><span class="m-val ' + pnlColorClass(h.fx_pnl_jpy) + '">' + formatJpy(h.fx_pnl_jpy, true) + "</span></div>" +
+                '<div class="holding-card-metric"><span class="m-label">④ 交差項</span><span class="m-val ' + pnlColorClass(h.cross_term_pnl_jpy) + '">' + formatJpy(h.cross_term_pnl_jpy, true) + "</span></div>" +
+              "</div>" +
+            "</div>"
+          );
+        }).join("");
+
+        el.meanComp.textContent = cs.meaning || "—";
+        el.condComp.textContent = cs.conditions || "—";
+        el.limitComp.textContent = cs.cannot_claim || "—";
       }
 
       async function requestCalculation() {
+        const normalizedHoldings = state.holdings.map((h, i) => ({
+          symbol: h.symbol || ("LOCAL-" + (i + 1)),
+          name: h.name,
+          asset_class: h.asset_class,
+          market_value_native: parseOptionalNumber(h.market_value_native),
+        }));
+        const sensMap = activeSensMap();
+        const sensitivitiesPayload = normalizedHoldings.map((h, i) => {
+          const entry = sensMap[h.symbol] || {
+            equity_beta: h.asset_class === "jpy_cash" ? 0 : 1.0,
+            rate_sensitivity: 0.0,
+          };
+          return {
+            symbol: h.symbol || ("LOCAL-" + (i + 1)),
+            equity_beta: parseOptionalNumber(entry.equity_beta),
+            rate_sensitivity: parseOptionalNumber(entry.rate_sensitivity),
+          };
+        });
+
         const payload = {
           data_mode: state.dataMode,
           valuation_as_of: el.asOfInput.value,
@@ -2042,12 +2399,17 @@
             fx_shock: parsePercentInputToDecimal(el.fxShockInput.value),
             label: state.scenarioLabel,
           },
-          holdings: state.holdings.map((h, i) => ({
-            symbol: h.symbol || ("LOCAL-" + (i + 1)),
-            name: h.name,
-            asset_class: h.asset_class,
-            market_value_native: parseOptionalNumber(h.market_value_native),
-          })),
+          compound_stress: {
+            shocks: {
+              us_equity_shock: parsePercentInputToDecimal(el.compUsShockInput.value),
+              jp_equity_shock: parsePercentInputToDecimal(el.compJpShockInput.value),
+              fx_shock: parsePercentInputToDecimal(el.compFxShockInput.value),
+              interest_rate_shock: parsePercentInputToDecimal(el.compRateShockInput.value),
+              label: state.compoundScenarioLabel,
+            },
+            sensitivities: sensitivitiesPayload,
+          },
+          holdings: normalizedHoldings,
         };
 
         try {
@@ -2086,6 +2448,7 @@
           if (unitSpan) {
             unitSpan.textContent = target.value === "us_equity" ? "USD" : "円";
           }
+          renderCompoundSensEditor();
         }
         scheduleCalculation();
       }
@@ -2121,6 +2484,7 @@
         el.metaValuationAsOf.textContent = el.asOfInput.value;
         updateModeChrome();
         renderHoldingsEditor();
+        renderCompoundSensEditor();
         showError("自分の保有額（銘柄名・評価額・必要に応じUSD/JPYレート）を入力してください（デモデータは消去され混在しません）。");
       }
 
@@ -2136,6 +2500,7 @@
         el.asOfInput.value = state.demoSnapshot.valuation_as_of;
         updateModeChrome();
         renderHoldingsEditor();
+        renderCompoundSensEditor();
         requestCalculation();
       }
 
@@ -2170,6 +2535,39 @@
         });
       });
 
+      [el.compRateShockInput, el.compFxShockInput, el.compUsShockInput, el.compJpShockInput].forEach((inp) => {
+        inp.addEventListener("input", () => {
+          state.compoundScenarioLabel = "カスタム複合シナリオ";
+          scheduleCalculation();
+        });
+      });
+
+      el.compoundPresetButtons.addEventListener("click", (event) => {
+        const btn = event.target.closest("[data-comp-preset]");
+        if (!btn) return;
+        const pid = btn.getAttribute("data-comp-preset");
+        const found = state.compoundPresets.find((p) => p.preset_id === pid);
+        if (!found) return;
+        el.compUsShockInput.value = String(Number((found.us_equity_shock * 100).toPrecision(12)));
+        el.compJpShockInput.value = String(Number((found.jp_equity_shock * 100).toPrecision(12)));
+        el.compFxShockInput.value = String(Number((found.fx_shock * 100).toPrecision(12)));
+        el.compRateShockInput.value = String(Number((found.interest_rate_shock * 100).toPrecision(12)));
+        state.compoundScenarioLabel = found.label;
+        requestCalculation();
+      });
+
+      el.compoundSensEditorList.addEventListener("input", (event) => {
+        const target = event.target;
+        if (!target) return;
+        const sym = target.getAttribute("data-comp-sym");
+        const field = target.getAttribute("data-comp-field");
+        if (!sym || !field) return;
+        const map = activeSensMap();
+        if (!map[sym]) map[sym] = { equity_beta: 1.0, rate_sensitivity: 0.0 };
+        map[sym][field] = target.value;
+        scheduleCalculation();
+      });
+
       el.usdjpyInput.addEventListener("input", scheduleCalculation);
       el.asOfInput.addEventListener("input", scheduleCalculation);
       el.recalcBtn.addEventListener("click", requestCalculation);
@@ -2185,6 +2583,7 @@
           market_value_native: "",
         });
         renderHoldingsEditor();
+        renderCompoundSensEditor();
       });
 
       el.holdingsEditorList.addEventListener("input", syncHoldingsFromEditor);
@@ -2199,6 +2598,7 @@
         const idx = Number(btn.getAttribute("data-remove-idx"));
         state.holdings.splice(idx, 1);
         renderHoldingsEditor();
+        renderCompoundSensEditor();
         requestCalculation();
       });
 
@@ -2206,9 +2606,25 @@
         try {
           const resp = await fetch("/api/initial");
           const data = await resp.json();
+          state.compoundPresets = data.compound_presets || [];
+          renderCompoundPresetButtons();
+
           const demoSource = data.has_local_bundle && data.demo_fallback
             ? data.demo_fallback.initial_result
             : data.initial_result;
+          const demoCompoundSource = data.has_local_bundle && data.demo_fallback
+            ? data.demo_fallback.compound_stress
+            : data.compound_stress;
+
+          if (demoCompoundSource && demoCompoundSource.holdings) {
+            demoCompoundSource.holdings.forEach((h) => {
+              state.demoSensBySymbol[h.symbol] = {
+                equity_beta: h.equity_beta,
+                rate_sensitivity: h.rate_sensitivity,
+              };
+            });
+          }
+
           state.demoSnapshot = {
             usdjpy: demoSource.usdjpy,
             valuation_as_of: demoSource.valuation_as_of,
@@ -2227,6 +2643,14 @@
               asset_class: h.asset_class,
               market_value_native: h.market_value_native,
             }));
+            if (data.compound_stress && data.compound_stress.holdings) {
+              data.compound_stress.holdings.forEach((h) => {
+                state.localSensBySymbol[h.symbol] = {
+                  equity_beta: h.equity_beta,
+                  rate_sensitivity: h.rate_sensitivity,
+                };
+              });
+            }
             state.holdings = state.localHoldings;
             state.localUsdjpy = data.initial_result.usdjpy !== null ? String(data.initial_result.usdjpy) : "";
             state.localAsOf = data.initial_result.valuation_as_of || "";
@@ -2242,9 +2666,23 @@
           el.jpShockInput.value = String(data.initial_result.scenario.jp_equity_shock * 100);
           el.fxShockInput.value = String(data.initial_result.scenario.fx_shock * 100);
           state.scenarioLabel = data.initial_result.scenario.label;
+
+          if (data.compound_stress && data.compound_stress.scenario) {
+            const csc = data.compound_stress.scenario;
+            el.compUsShockInput.value = String(Number((csc.us_equity_shock * 100).toPrecision(12)));
+            el.compJpShockInput.value = String(Number((csc.jp_equity_shock * 100).toPrecision(12)));
+            el.compFxShockInput.value = String(Number((csc.fx_shock * 100).toPrecision(12)));
+            el.compRateShockInput.value = String(Number((csc.interest_rate_shock * 100).toPrecision(12)));
+            state.compoundScenarioLabel = csc.label;
+          }
+
           updateModeChrome();
           renderHoldingsEditor();
-          renderResult(data.initial_result, data.historical_risk, data.backtest);
+          renderCompoundSensEditor();
+          const initialPayloadWithCompound = Object.assign({}, data.initial_result, {
+            compound_stress: data.compound_stress,
+          });
+          renderResult(initialPayloadWithCompound, data.historical_risk, data.backtest);
         } catch (err) {
           showError("初期データの読み込みに失敗しました：" + String(err));
         }
