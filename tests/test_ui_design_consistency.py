@@ -37,16 +37,25 @@ def _get(url: str) -> tuple[int, str, str]:
 def test_theme_css_enforces_palette_tabular_nums_fact_assumption_and_44px_mobile(
     design_server_url: str,
 ) -> None:
-    """共有 theme.css が淡い紫1色アクセント・等幅右揃え・実線/破線アンバー・44pxタップ・390px対応を含むこと。"""
+    """共有 theme.css が25項目デザイン基準（角丸階層・4/8/12/16/24/32/48間隔・グラデ排除・等幅数字・44px）を満たすこと。"""
     st, ct, css = _get(f"{design_server_url}/theme.css")
     assert st == 200
     assert "text/css" in ct
 
     for token in (
         "--rl-bg: #faf9fd",
+        "--rl-muted: #5f5c73",
         "--rl-accent: #6d5ce7",
         "--rl-assump-border: #d97706",
         "1.5px dashed var(--rl-assump-border)",
+        "--rl-radius-card: 16px",
+        "--rl-radius-panel: 10px",
+        "--rl-radius-control: 8px",
+        "--rl-radius-tag: 6px",
+        "--rl-sp-1: 4px",
+        "--rl-sp-6: 24px",
+        "--rl-sp-8: 32px",
+        "--rl-sp-12: 48px",
         "--rl-font-num:",
         "font-variant-numeric: tabular-nums lining-nums",
         "font-weight: 500",
@@ -60,22 +69,40 @@ def test_theme_css_enforces_palette_tabular_nums_fact_assumption_and_44px_mobile
     ):
         assert token in css
 
+    assert "linear-gradient" not in css
 
-def test_dashboard_home_uses_mercury_hierarchy_and_moomoo_numeral_tokens(
+
+def test_dashboard_home_and_shell_satisfy_25_rule_craft_invariants(
     design_server_url: str,
 ) -> None:
-    """ダッシュボードホームが Mercury 総額主役階層（2.85rem）と moomoo 風中太500-600・詰め字間・等幅数字を備えること。"""
+    """ダッシュボードとシェルがグラデ無し・カプセル乱用無し・角丸階層・アイコン統一・色のみ依存排除を満たすこと。"""
     _, _, html = _get(f"{design_server_url}/")
     for marker in (
         "--font-num:",
+        "--radius-card: 16px;",
+        "--radius-panel: 10px;",
+        "--radius-control: 8px;",
+        "--radius-tag: 6px;",
         "font-size: 2.85rem;",
         "font-weight: 600;",
         "letter-spacing: -0.04em;",
         "tabular-nums lining-nums",
         "num-unit",
         "1.5px dashed var(--assump-border)",
+        "MODE_ICONS",
+        'id="valProfileDailyVol"',
+        'id="valProfileMdd"',
     ):
         assert marker in html
+
+    assert "linear-gradient" not in html
+    assert "border-radius: 999px" not in html
+
+    _, _, shell_js = _get(f"{design_server_url}/shell.js")
+    assert "linear-gradient" not in shell_js
+    assert "border-radius:999px" not in shell_js
+    assert "MODE_ICONS" in shell_js
+    assert 'width="14"' not in shell_js
 
 
 def test_all_six_pages_load_unified_theme_and_shell_with_zero_external_frameworks(
