@@ -43,17 +43,39 @@ def test_theme_css_enforces_palette_tabular_nums_fact_assumption_and_44px_mobile
     assert "text/css" in ct
 
     for token in (
-        "--rl-bg: #faf9fc",
+        "--rl-bg: #faf9fd",
         "--rl-accent: #6d5ce7",
         "--rl-assump-border: #d97706",
         "1.5px dashed var(--rl-assump-border)",
-        "font-variant-numeric: tabular-nums",
+        "--rl-font-num:",
+        "font-variant-numeric: tabular-nums lining-nums",
+        "font-weight: 500",
+        "font-weight: 600",
+        "letter-spacing: -0.02em",
+        ".num-unit",
         "text-align: right",
         "min-height: 44px",
         "overflow-x: hidden",
         "@media (max-width: 600px)",
     ):
         assert token in css
+
+
+def test_dashboard_home_uses_mercury_hierarchy_and_moomoo_numeral_tokens(
+    design_server_url: str,
+) -> None:
+    """ダッシュボードホームが Mercury 総額主役階層（2.85rem）と moomoo 風中太500-600・詰め字間・等幅数字を備えること。"""
+    _, _, html = _get(f"{design_server_url}/")
+    for marker in (
+        "--font-num:",
+        "font-size: 2.85rem;",
+        "font-weight: 600;",
+        "letter-spacing: -0.04em;",
+        "tabular-nums lining-nums",
+        "num-unit",
+        "1.5px dashed var(--assump-border)",
+    ):
+        assert marker in html
 
 
 def test_all_six_pages_load_unified_theme_and_shell_with_zero_external_frameworks(
