@@ -61,6 +61,7 @@ th:first-child{text-align:left}i{display:inline-block;width:9px;height:9px;borde
     <input id="tickers" type="text" value="AAPL, MSFT, 7203.T, 6758.T" placeholder="例: AAPL, MSFT, 7203.T, 6758.T">
   </label>
   <button id="runBtn" type="button">再計算</button>
+  <button id="downloadOptReportBtn" type="button" style="background:white;color:#09675d;">Markdown出力</button>
 </div>
 
 <output id="status" aria-live="polite"></output>
@@ -224,11 +225,40 @@ async function load(){
    $('#mode').disabled=false;$('#days').disabled=false;$('#capMode').disabled=false;$('#capPct').disabled=false;$('#runBtn').disabled=false;
  }
 }
+async function downloadOptReport(){
+ try{
+   const mode=$('#mode').value, days=$('#days').value, tickers=$('#tickers').value.trim();
+   const capOn=$('#capMode').value==='on', capPctRaw=$('#capPct').value.trim();
+   const params=new URLSearchParams({days, mode, rf:'fred'});
+   if(mode==='market')params.set('tickers', tickers);
+   if(capOn){
+     const capNum=Number(capPctRaw);
+     if(!capPctRaw||!Number.isFinite(capNum))throw Error('上限（%）に有効な数値を入力してください。');
+     params.set('cap', String(Number((capNum/100).toPrecision(12))));
+   }
+   const resp=await fetch('/report.md?'+params.toString());
+   if(!resp.ok){
+     const err=await resp.json();
+     throw Error(err.error||'Markdown 出力に失敗しました');
+   }
+   const md=await resp.text();
+   const blob=new Blob([md],{type:'text/markdown;charset=utf-8'});
+   const url=URL.createObjectURL(blob);
+   const a=document.createElement('a');
+   a.href=url;a.download='risklens-allocation-'+mode+'.md';
+   document.body.appendChild(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }catch(e){
+   $('#errorBox').textContent='Markdown 出力エラー：'+e.message;
+   $('#errorBox').hidden=false;
+ }
+}
 window.onresize=draw;
 $('#mode').onchange=load;
 $('#days').onchange=load;
 $('#capMode').onchange=load;
 $('#runBtn').onclick=load;
+$('#downloadOptReportBtn').onclick=downloadOptReport;
 $('#tickers').addEventListener('keydown',e=>{if(e.key==='Enter')load()});
 $('#capPct').addEventListener('keydown',e=>{if(e.key==='Enter')load()});
 load();

@@ -23,6 +23,10 @@ from risklens.compound_stress import (
 )
 from risklens.jpy_returns import resolve_synthetic_history_for_holdings
 from risklens.local_loader import LocalPortfolioBundle
+from risklens.report_export import (
+    compute_holding_portfolio_betas,
+    render_risk_report_markdown,
+)
 from risklens.risk_metrics import (
     compute_historical_risk_report,
     historical_risk_to_dict,
@@ -127,7 +131,11 @@ def _build_historical_and_backtest_dicts(
         estimation_window=backtest_window,
         confidence_level=0.95,
     )
-    return historical_risk_to_dict(report), var_backtest_to_dict(bt_report)
+    hist_dict = historical_risk_to_dict(report)
+    betas = compute_holding_portfolio_betas(report.panel)
+    for item in hist_dict["risk_contribution"]["holdings"]:
+        item["portfolio_beta"] = betas.get(item["symbol"])
+    return hist_dict, var_backtest_to_dict(bt_report)
 
 
 def _default_compound_scenario() -> CompoundStressScenario:
@@ -254,6 +262,16 @@ class ShockRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(html_bytes)
 
+    def _send_markdown(self, md_text: str, *, filename: str) -> None:
+        encoded = md_text.encode("utf-8")
+        self.send_response(int(HTTPStatus.OK))
+        self.send_header("Content-Type", "text/markdown; charset=utf-8")
+        self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+        self.send_header("Content-Length", str(len(encoded)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(encoded)
+
     def do_GET(self) -> None:  # noqa: N802
         path = self.path.split("?", 1)[0]
         if path in ("/", "/index.html"):
@@ -269,7 +287,7 @@ class ShockRequestHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         path = self.path.split("?", 1)[0]
-        if path != "/api/calculate":
+        if path not in ("/api/calculate", "/api/report.md"):
             self._send_json(
                 HTTPStatus.NOT_FOUND,
                 {"error_code": "not_found", "message": f"未定義のパスです: {path}"},
@@ -343,11 +361,23 @@ class ShockRequestHandler(BaseHTTPRequestHandler):
             )
             return
 
-        body = result_to_dict(result)
-        body["compound_stress"] = compound_result_to_dict(compound_res)
-        body["historical_risk"] = hist_dict
-        body["backtest"] = bt_dict
-        self._send_json(HTTPStatus.OK, body)
+        shock_dict = result_to_dict(result)
+        compound_dict = compound_result_to_dict(compound_res)
+        if path == "/api/report.md":
+            md_text = render_risk_report_markdown(
+                shock_dict,
+                hist_dict,
+                compound_stress_dict=compound_dict,
+                backtest_dict=bt_dict,
+            )
+            fname = "risklens-report-demo.md" if result.is_demo else "risklens-report-local.md"
+            self._send_markdown(md_text, filename=fname)
+            return
+
+        shock_dict["compound_stress"] = compound_dict
+        shock_dict["historical_risk"] = hist_dict
+        shock_dict["backtest"] = bt_dict
+        self._send_json(HTTPStatus.OK, shock_dict)
 
 
 def create_server(

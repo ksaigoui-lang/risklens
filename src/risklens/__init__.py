@@ -69,6 +69,11 @@ from risklens.public_validation import (
     summarize_synthetic_demo_baseline,
     verify_report_with_independent_pandas,
 )
+from risklens.report_export import (
+    compute_holding_portfolio_betas,
+    render_optimization_report_markdown,
+    render_risk_report_markdown,
+)
 from risklens.risk_metrics import (
     HistoricalRiskReport,
     HoldingRiskContribution,
@@ -174,6 +179,7 @@ __all__ = [
     "compute_exponential_volatility",
     "compute_historical_risk_report",
     "compute_historical_var_es",
+    "compute_holding_portfolio_betas",
     "compute_kupiec_pof_test",
     "compute_max_drawdown_summary",
     "compute_returns",
@@ -190,6 +196,8 @@ __all__ = [
     "load_local_portfolio_bundle",
     "load_local_price_history",
     "parse_yahoo_chart_payload",
+    "render_optimization_report_markdown",
+    "render_risk_report_markdown",
     "run_historical_var_backtest",
     "summarize_portfolio_distribution",
     "summarize_synthetic_demo_baseline",

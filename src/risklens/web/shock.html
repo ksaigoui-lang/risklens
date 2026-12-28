@@ -926,7 +926,10 @@
         <strong>合成デモデータ表示中</strong>
         実際の保有額ではありません。ご自身の保有額を試算する場合は、デモを消去して切り替えてください。
       </div>
-      <button type="button" id="toggleModeBtn" class="btn btn-primary">デモを消去して自分の保有額を入力</button>
+      <div style="display:flex; flex-wrap:wrap; gap:8px;">
+        <button type="button" id="downloadReportBtn" class="btn btn-outline">レポート出力（Markdown）</button>
+        <button type="button" id="toggleModeBtn" class="btn btn-primary">デモを消去して自分の保有額を入力</button>
+      </div>
     </div>
 
     <!-- Explicit Error Banner (e.g., missing USD/JPY or missing shock) -->
@@ -2368,7 +2371,7 @@
         el.limitComp.textContent = cs.cannot_claim || "—";
       }
 
-      async function requestCalculation() {
+      function buildCalculationPayload() {
         const normalizedHoldings = state.holdings.map((h, i) => ({
           symbol: h.symbol || ("LOCAL-" + (i + 1)),
           name: h.name,
@@ -2388,7 +2391,7 @@
           };
         });
 
-        const payload = {
+        return {
           data_mode: state.dataMode,
           valuation_as_of: el.asOfInput.value,
           usdjpy: parseOptionalNumber(el.usdjpyInput.value),
@@ -2411,7 +2414,10 @@
           },
           holdings: normalizedHoldings,
         };
+      }
 
+      async function requestCalculation() {
+        const payload = buildCalculationPayload();
         try {
           const resp = await fetch("/api/calculate", {
             method: "POST",
@@ -2427,6 +2433,42 @@
         } catch (err) {
           showError("ローカルPythonサーバへの通信に失敗しました：" + String(err));
         }
+      }
+
+      async function downloadMarkdownReport() {
+        const payload = buildCalculationPayload();
+        try {
+          const resp = await fetch("/api/report.md", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          if (!resp.ok) {
+            const err = await resp.json();
+            showError(err.message || "レポート出力に失敗しました。");
+            return;
+          }
+          const mdText = await resp.text();
+          const filename = state.dataMode === "demo"
+            ? "risklens-report-demo.md"
+            : "risklens-report-local.md";
+          const blob = new Blob([mdText], { type: "text/markdown;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch (err) {
+          showError("Markdown レポート出力に失敗しました：" + String(err));
+        }
+      }
+
+      const downloadReportBtn = document.getElementById("downloadReportBtn");
+      if (downloadReportBtn) {
+        downloadReportBtn.addEventListener("click", downloadMarkdownReport);
       }
 
       function scheduleCalculation() {

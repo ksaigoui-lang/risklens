@@ -381,7 +381,7 @@ class Optimization(Charts):
     def route(self, path, query):
         if path == "/":
             return "text/html", (WEB / "optimization.html").read_text(encoding="utf8")
-        if path == "/analysis":
+        if path in ("/analysis", "/report.md"):
             days = int(query.get("days", ["250"])[0])
             mode = query.get("mode", ["demo"])[0]
             tickers_raw = query.get("tickers", [""])[0] or None
@@ -396,6 +396,10 @@ class Optimization(Charts):
                 rf_source=rf_source,
                 rf_fetcher=type(self).rf_fetcher,
             )
+            if path == "/report.md":
+                from risklens.report_export import render_optimization_report_markdown
+
+                return "text/markdown", render_optimization_report_markdown(payload)
             return "application/json", json.dumps(payload, allow_nan=False)
         raise ValueError("Unknown route")
 
