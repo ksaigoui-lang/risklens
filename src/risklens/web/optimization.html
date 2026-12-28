@@ -64,11 +64,12 @@ th:first-child{text-align:left}i{display:inline-block;width:9px;height:9px;borde
 </div>
 
 <output id="status" aria-live="polite"></output>
+<div id="rfFallbackBox" class="err-box" style="background:#fef3c7;border-left-color:#d97706;color:#78350f;" hidden></div>
 <div id="errorBox" class="err-box" hidden></div>
 
 <aside id="assumptionsBox">
   <strong>試算の前提</strong>
-  <span id="assumptionsText">実保有を含まない仮想試算。円建て日次単純リターンの算術平均と標本共分散を年率換算（252日）。無リスク金利0%、空売りなし、合計100%。同じ過去期間で推定・集計した可視化であり、将来のリターン予測や売買推奨ではありません。</span>
+  <span id="assumptionsText">実保有を含まない仮想試算。円建て日次単純リターンの算術平均と標本共分散を年率換算（252日）。無リスク金利0%および FRED 短期金利（DGS3MO）の双方でシャープレシオを表示。空売りなし、合計100%。同じ過去期間で推定・集計した可視化であり、将来のリターン予測や売買推奨ではありません。</span>
 </aside>
 
 <main hidden>
@@ -81,8 +82,8 @@ th:first-child{text-align:left}i{display:inline-block;width:9px;height:9px;borde
 <small id="weightsNote">米A・米B・日A・日B は合成銘柄。現在配分も仮想です。</small>
 <div id="bindingSummary" style="margin-top:6px;font-size:13px;color:#9a3412;" hidden></div>
 </section>
-<section><h2>日次損失額と年率指標</h2><div class="table-wrap"><table id="risk"></table></div>
-<small>仮想元本100万円、毎期固定比率、為替ヘッジなし。VaR・ES は95%ヒストリカル法（円）。短期ほど尾部の観測数が少なくなります。</small></section>
+<section><h2>日次損失額と年率指標（無リスク金利0% vs FRED短期金利 シャープ比較）</h2><div class="table-wrap"><table id="risk"></table></div>
+<small id="riskNote">仮想元本100万円、毎期固定比率、為替ヘッジなし。VaR・ES は95%ヒストリカル法（円）。シャープレシオは (年率平均 − 無リスク金利) ÷ 年率ボラティリティ。FRED DGS3MO は米国3ヶ月国債（ドル建て）利回りの参考値です。</small></section>
 <section><h2>分散へのリスク寄与率（%）</h2><div class="table-wrap"><table id="contributions"></table></div>
 <small id="contribNote">表示値は四捨五入のため合計が100%と異なる場合があります。</small></section>
 </main>
@@ -97,6 +98,7 @@ const BASE_PLANS=[
 ];
 let data, activePlans=BASE_PLANS;
 const pct=x=>(100*x).toFixed(1);
+const fmtSharpe=x=>(x===null||x===undefined||!Number.isFinite(x))?'—':Number(x).toFixed(2);
 const dot=c=>'<i style="background:'+c+'"></i>';
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 function updateControlsUi(){
@@ -144,10 +146,10 @@ async function load(){
  const mode=$('#mode').value, days=$('#days').value, tickers=$('#tickers').value.trim();
  const capOn=$('#capMode').value==='on', capPctRaw=$('#capPct').value.trim();
  $('#mode').disabled=true;$('#days').disabled=true;$('#capMode').disabled=true;$('#capPct').disabled=true;$('#runBtn').disabled=true;
- $('main').hidden=true;$('#errorBox').hidden=true;
- $('#status').textContent=(mode==='market'?'実価格を取得・計算中…':'合成デモを計算中…');
+ $('main').hidden=true;$('#errorBox').hidden=true;$('#rfFallbackBox').hidden=true;
+ $('#status').textContent=(mode==='market'?'実価格・FRED金利を取得・計算中…':'合成デモ・FRED金利を計算中…');
  try{
-   const params=new URLSearchParams({days, mode});
+   const params=new URLSearchParams({days, mode, rf:'fred'});
    if(mode==='market')params.set('tickers', tickers);
    if(capOn){
      const capNum=Number(capPctRaw);
@@ -161,6 +163,13 @@ async function load(){
    plansCopy[2][1]=data.parity_label||'リスクパリティ';
    activePlans=data.include_current?plansCopy:plansCopy.slice(0,4);
 
+   const rf=data.risk_free||{code:'ZERO',rate_decimal:0,rate_percent:0,is_fallback:false,source_label:'0.00%'};
+   if(rf.is_fallback){
+     $('#rfFallbackBox').textContent=
+       '無リスク金利フォールバック通知：FRED '+rf.code+' を取得できなかったため、実勢金利ベースも 0.00% にフォールバック表示しています（理由：'+(rf.fallback_reason||'取得不可')+'）。';
+     $('#rfFallbackBox').hidden=false;
+   }
+
    const fxNote=data.usdjpy_spot?(' ／ 基準USD/JPY '+Number(data.usdjpy_spot).toFixed(2)+'円'):'';
    const capNote=data.cap_enabled?(' ／ 上限制約 '+(data.cap*100).toFixed(1)+'%'):' ／ 上限なし';
    $('#status').textContent=
@@ -169,7 +178,7 @@ async function load(){
    const a=data.assumptions||{};
    $('#assumptionsText').textContent=
      'データ区分：'+data.mode_label+'（'+data.source_label+'）。'+
-     '推定期間 '+a.estimation_days+' 営業日、年率換算 '+a.annualization_factor+' 日、無リスク金利 '+(Number(a.risk_free_rate||0)*100).toFixed(2)+'%、制約：'+a.constraints+'。'+
+     '推定期間 '+a.estimation_days+' 営業日、年率換算 '+a.annualization_factor+' 日、無リスク金利：0.00%（配分最適化基準）および '+rf.source_label+'（シャープ比較用）、制約：'+a.constraints+'。'+
      (mode==='market'?(a.currency_rule+'。欠損日は0埋めせず共通営業日のみで算出。'):'')+
      ' 過去データの可視化であり将来の予測や投資推奨ではありません。';
    $('#weightsNote').textContent=mode==='market'
@@ -182,7 +191,6 @@ async function load(){
    $('nav').innerHTML=activePlans.map(([,label,color])=>'<span>'+dot(color)+esc(label)+'</span>').join('');
    const labels=data.asset_labels||data.assets;
 
-   // Weights table with explicit binding-cap markers
    renderTable('#weights', labels, (k, p)=>p.weights.map((w, idx)=>{
      const hit=Boolean(p.cap_binding && p.cap_binding[idx]);
      return '<td class="'+(hit?'cap-hit':'')+'">'+esc(pct(w))+(hit?'<span class="cap-badge">上限</span>':'')+'</td>';
@@ -199,9 +207,13 @@ async function load(){
      $('#bindingSummary').hidden=true;
    }
 
+   const rfColLabel=rf.is_fallback
+     ?'シャープ (0%代替)'
+     :'シャープ ('+rf.code+' '+Number(rf.rate_percent).toFixed(2)+'%)';
    renderTable('#contributions', labels, (k, p)=>p.contributions.map(v=>'<td>'+esc(pct(v))+'</td>').join(''));
-   renderTable('#risk', ['平均%','ボラ%','VaR','ES'], (k, p)=>[
-     pct(p.return), pct(p.volatility), p.var.toLocaleString('ja'), p.es.toLocaleString('ja')
+   renderTable('#risk', ['平均%','ボラ%','シャープ (0%)',rfColLabel,'VaR','ES'], (k, p)=>[
+     pct(p.return), pct(p.volatility), fmtSharpe(p.sharpe_rf0), fmtSharpe(p.sharpe_rf_market),
+     p.var.toLocaleString('ja'), p.es.toLocaleString('ja')
    ].map(v=>'<td>'+esc(v)+'</td>').join(''));
    $('main').hidden=false;draw();
  }catch(e){

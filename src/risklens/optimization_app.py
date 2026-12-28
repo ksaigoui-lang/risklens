@@ -25,6 +25,12 @@ from risklens.allocation import allocations, moments
 from risklens.capped import capped_allocations
 from risklens.chart_server import Charts, WEB, serve
 from risklens.daily_charts import DailyCache
+from risklens.fred import (
+    DEFAULT_RF_CODE,
+    RiskFreeRateSnapshot,
+    compute_sharpe_ratio,
+    latest_risk_free_rate,
+)
 from risklens.frontier import frontier_json, point
 from risklens.prices import FX, PriceError, PriceSource, YahooSource, load_prices
 
@@ -179,6 +185,40 @@ def _panel_from_loaded_prices(
     return panel, holdings, spot
 
 
+def _resolve_risk_free(
+    *,
+    rf_source: str,
+    rf_rate: float | None,
+    rf_fetcher=None,
+) -> RiskFreeRateSnapshot:
+    if rf_rate is not None:
+        if not np.isfinite(rf_rate):
+            raise ValueError(f"無リスク金利（rf_rate）が無効です: {rf_rate!r}")
+        pct = float(rf_rate) * 100.0
+        return RiskFreeRateSnapshot(
+            code="CUSTOM",
+            rate_decimal=float(rf_rate),
+            rate_percent=pct,
+            observation_date=None,
+            source_label=f"指定金利（{pct:.2f}%）",
+            is_fallback=False,
+            fallback_reason=None,
+        )
+    if rf_source == "fred":
+        return latest_risk_free_rate(DEFAULT_RF_CODE, fetcher=rf_fetcher)
+    if rf_source == "none":
+        return RiskFreeRateSnapshot(
+            code="ZERO",
+            rate_decimal=0.0,
+            rate_percent=0.0,
+            observation_date=None,
+            source_label="無リスク金利 0.00%（FRED 未取得）",
+            is_fallback=False,
+            fallback_reason=None,
+        )
+    raise ValueError(f"不正な rf_source です: {rf_source!r}")
+
+
 def report(
     days: int,
     *,
@@ -188,8 +228,11 @@ def report(
     start: str | None = None,
     end: str | None = None,
     cap: str | float | int | None = None,
+    rf_source: str = "none",
+    rf_rate: float | None = None,
+    rf_fetcher=None,
 ) -> dict:
-    """Compute historical JPY efficient frontier, allocations, VaR/ES, and risk contributions."""
+    """Compute historical JPY efficient frontier, allocations, VaR/ES, Sharpe (0% & FRED), and risk contributions."""
     if days not in (125, 250, 500):
         raise ValueError("期間は125・250・500日から選択してください")
     if mode not in ("demo", "market"):
@@ -218,6 +261,8 @@ def report(
         mode_label = "実価格"
         asset_labels = list(ordered_tickers)
         include_current = False
+
+    rf_snapshot = _resolve_risk_free(rf_source=rf_source, rf_rate=rf_rate, rf_fetcher=rf_fetcher)
 
     panel, _, spot = _panel_from_loaded_prices(
         prices,
@@ -268,10 +313,14 @@ def report(
         cap=validated_cap,
         cap_enabled=(validated_cap is not None),
         parity_label=parity_label,
+        risk_free=rf_snapshot.to_dict(),
         assumptions={
             "estimation_days": days,
             "annualization_factor": 252,
             "risk_free_rate": 0.0,
+            "market_risk_free_rate": rf_snapshot.rate_decimal,
+            "market_risk_free_label": rf_snapshot.source_label,
+            "market_risk_free_is_fallback": rf_snapshot.is_fallback,
             "cap": validated_cap,
             "constraints": constraint_desc,
             "base_jpy": BASE,
@@ -308,6 +357,10 @@ def report(
             pt,
             var=round(risk.var_jpy),
             es=round(risk.es_jpy),
+            sharpe_rf0=compute_sharpe_ratio(pt["return"], pt["volatility"], 0.0),
+            sharpe_rf_market=compute_sharpe_ratio(
+                pt["return"], pt["volatility"], rf_snapshot.rate_decimal
+            ),
             contributions=[by_symbol[s] for s in returns.columns],
             cap_binding=cap_binding,
             binding_assets=binding_assets,
@@ -317,6 +370,7 @@ def report(
 
 class Optimization(Charts):
     source: PriceSource = DailyCache(YahooSource())
+    rf_fetcher = None
 
     def route(self, path, query):
         if path == "/":
@@ -326,12 +380,15 @@ class Optimization(Charts):
             mode = query.get("mode", ["demo"])[0]
             tickers_raw = query.get("tickers", [""])[0] or None
             cap_raw = query.get("cap", [""])[0] or None
+            rf_source = query.get("rf", ["none"])[0]
             payload = report(
                 days,
                 mode=mode,
                 tickers=tickers_raw,
                 source=self.source if mode == "market" else None,
                 cap=cap_raw,
+                rf_source=rf_source,
+                rf_fetcher=type(self).rf_fetcher,
             )
             return "application/json", json.dumps(payload, allow_nan=False)
         raise ValueError("Unknown route")
