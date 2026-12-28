@@ -10,17 +10,22 @@ Design rules:
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Sequence
 
+import numpy as np
 import pandas as pd
 
 from risklens.specs import (
+    ExponentialVolatilitySpec,
     InputKind,
     MetricResult,
     MetricSpec,
     MissingPolicy,
     ReturnKind,
+    RollingRegressionResult,
+    RollingRegressionSpec,
     VolatilityUnit,
 )
 
@@ -49,6 +54,8 @@ class _GsQuantHandles:
     Window: Any
     Returns: Any
     SeriesType: Any
+    statistics: Any = None
+    technicals: Any = None
 
 
 def _load_gs_quant() -> _GsQuantHandles:
@@ -56,7 +63,7 @@ def _load_gs_quant() -> _GsQuantHandles:
     try:
         import gs_quant
         from gs_quant.session import GsSession
-        from gs_quant.timeseries import econometrics
+        from gs_quant.timeseries import econometrics, statistics, technicals
         from gs_quant.timeseries.helper import Returns, SeriesType, Window
     except Exception as exc:
         raise GsQuantUnavailableError(
@@ -71,6 +78,8 @@ def _load_gs_quant() -> _GsQuantHandles:
         Window=Window,
         Returns=Returns,
         SeriesType=SeriesType,
+        statistics=statistics,
+        technicals=technicals,
     )
 
 
@@ -334,6 +343,264 @@ def compute_beta(
     )
 
 
+def compute_exponential_volatility(
+    series: pd.Series, spec: ExponentialVolatilitySpec
+) -> MetricResult:
+    """Compute EWMA annualized volatility via `gs_quant` (`exponential_volatility` / `exponential_std`)."""
+    handles = _load_gs_quant()
+    if handles.technicals is None or handles.statistics is None:
+        raise GsQuantUnavailableError("gs_quant technicals/statistics modules are unavailable")
+    if not (0.0 < spec.decay < 1.0):
+        raise GsQuantUnsupportedSpecError(
+            f"gs_quant unbiased exponential volatility requires 0 < decay < 1, got {spec.decay}"
+        )
+
+    s = _validate_series(series, "series")
+    if spec.missing_policy == MissingPolicy.RAISE:
+        if not np.all(np.isfinite(s.to_numpy(dtype="float64"))):
+            raise ValueError("Input series contains NaN/inf while missing_policy is 'raise'")
+        clean = s
+    elif spec.missing_policy == MissingPolicy.DROP_PAIR_BEFORE_RETURNS:
+        clean = s[np.isfinite(s.to_numpy(dtype="float64"))]
+    else:
+        raise GsQuantUnsupportedSpecError(f"Unsupported missing_policy: {spec.missing_policy}")
+
+    required_len = (
+        spec.min_periods + 1 if spec.input_kind == InputKind.PRICES else spec.min_periods
+    )
+    if len(clean) < required_len:
+        raise ValueError(
+            f"Not enough observations ({len(clean)}) for input_kind={spec.input_kind.value}, "
+            f"min_periods={spec.min_periods}"
+        )
+
+    # Check whether index spacing allows direct `technicals.exponential_volatility` (which hardcodes
+    # `annualize()` -> `_get_annualization_factor()` requiring avg calendar spacing < 2.1 days -> 252).
+    can_use_direct_exp_vol = False
+    if (
+        spec.input_kind == InputKind.PRICES
+        and spec.return_kind == ReturnKind.SIMPLE
+        and spec.annualization_factor == 252
+        and len(clean) >= 2
+    ):
+        try:
+            idx_ts = pd.DatetimeIndex(clean.index)
+            avg_days = float(np.mean((idx_ts[1:] - idx_ts[:-1]).days))
+            can_use_direct_exp_vol = 0.0 < avg_days < 2.1
+        except Exception:
+            can_use_direct_exp_vol = False
+
+    try:
+        if can_use_direct_exp_vol:
+            raw_pct = handles.technicals.exponential_volatility(clean, beta=spec.decay)
+            raw_pct = raw_pct.iloc[spec.min_periods :].astype("float64")
+        else:
+            if spec.input_kind == InputKind.PRICES:
+                gs_ret_type = _map_return_kind(handles, spec.return_kind)
+                ret = handles.econometrics.returns(clean, type=gs_ret_type).dropna()
+            elif spec.input_kind == InputKind.RETURNS:
+                ret = clean
+            else:
+                raise GsQuantUnsupportedSpecError(f"Unsupported input_kind: {spec.input_kind}")
+            ewma_std = handles.statistics.exponential_std(ret, beta=spec.decay)
+            raw_pct = (
+                ewma_std.iloc[spec.min_periods - 1 :]
+                * math.sqrt(spec.annualization_factor)
+                * 100.0
+            ).astype("float64")
+    except GsQuantError:
+        raise
+    except Exception as exc:
+        raise GsQuantExecutionError(
+            f"gs_quant exponential_volatility execution failed: {exc}"
+        ) from exc
+
+    if spec.volatility_unit == VolatilityUnit.PERCENT:
+        values = raw_pct
+        unit = "percent"
+    elif spec.volatility_unit == VolatilityUnit.DECIMAL:
+        values = (raw_pct / 100.0).astype("float64")
+        unit = "decimal"
+    else:
+        raise GsQuantUnsupportedSpecError(f"Unsupported volatility_unit: {spec.volatility_unit}")
+
+    values.name = "exponential_volatility"
+    return MetricResult(
+        metric="exponential_volatility",
+        engine="gs_quant",
+        unit=unit,
+        spec=spec,
+        values=values,
+    )
+
+
+def _normalize_adapter_predictors(
+    predictors: pd.Series | Sequence[pd.Series] | pd.DataFrame,
+) -> list[tuple[str, pd.Series]]:
+    if isinstance(predictors, pd.Series):
+        name = str(predictors.name) if predictors.name not in (None, "") else "x1"
+        return [(name, _validate_series(predictors, name))]
+    if isinstance(predictors, pd.DataFrame):
+        if predictors.empty or len(predictors.columns) == 0:
+            raise ValueError("predictors DataFrame must contain at least one column")
+        items: list[tuple[str, pd.Series]] = []
+        seen: set[str] = set()
+        for idx, col in enumerate(predictors.columns, start=1):
+            base = str(col) if col not in (None, "") else f"x{idx}"
+            name = base if base not in seen else f"{base}_{idx}"
+            seen.add(name)
+            items.append((name, _validate_series(predictors[col], name)))
+        return items
+    if isinstance(predictors, Sequence):
+        if len(predictors) == 0:
+            raise ValueError("predictors sequence must contain at least one Series")
+        items = []
+        seen = set()
+        for idx, s in enumerate(predictors, start=1):
+            raw_name = getattr(s, "name", None)
+            base = str(raw_name) if raw_name not in (None, "") else f"x{idx}"
+            name = base if base not in seen else f"x{idx}"
+            seen.add(name)
+            items.append((name, _validate_series(s, name)))
+        return items
+    raise TypeError(
+        f"predictors must be a pandas Series, sequence of Series, or DataFrame, got {type(predictors).__name__}"
+    )
+
+
+def compute_rolling_linear_regression(
+    predictors: pd.Series | Sequence[pd.Series] | pd.DataFrame,
+    target: pd.Series,
+    spec: RollingRegressionSpec,
+) -> RollingRegressionResult:
+    """Compute rolling OLS regression via `gs_quant.timeseries.statistics.RollingLinearRegression`."""
+    handles = _load_gs_quant()
+    if handles.statistics is None:
+        raise GsQuantUnavailableError("gs_quant statistics module is unavailable")
+
+    pred_items = _normalize_adapter_predictors(predictors)
+    sy = _validate_series(target, "target")
+    k_predictors = len(pred_items)
+    n_params = k_predictors + (1 if spec.fit_intercept else 0)
+
+    if spec.window <= n_params:
+        raise GsQuantUnsupportedSpecError(
+            f"gs_quant RollingLinearRegression requires window ({spec.window}) > parameters ({n_params})"
+        )
+
+    pred_names = tuple(name for name, _ in pred_items)
+
+    if spec.missing_policy == MissingPolicy.RAISE:
+        for name, sx in pred_items:
+            if not sx.index.equals(sy.index):
+                raise ValueError(
+                    f"Predictor '{name}' index differs from target while missing_policy is 'raise'"
+                )
+            if not np.all(np.isfinite(sx.to_numpy(dtype="float64"))):
+                raise ValueError(
+                    f"Predictor '{name}' contains NaN/inf while missing_policy is 'raise'"
+                )
+        if not np.all(np.isfinite(sy.to_numpy(dtype="float64"))):
+            raise ValueError("Target series contains NaN/inf while missing_policy is 'raise'")
+        aligned_df = pd.DataFrame({name: sx for name, sx in pred_items}, index=sy.index)
+        aligned_y = sy
+    elif spec.missing_policy == MissingPolicy.DROP_PAIR_BEFORE_RETURNS:
+        combined = pd.concat(
+            {**{name: sx for name, sx in pred_items}, "__target__": sy},
+            axis=1,
+            join="inner",
+        )
+        finite_mask = np.all(np.isfinite(combined.to_numpy(dtype="float64")), axis=1)
+        clean_combined = combined.loc[finite_mask]
+        aligned_df = clean_combined[list(pred_names)]
+        aligned_y = clean_combined["__target__"]
+    else:
+        raise GsQuantUnsupportedSpecError(f"Unsupported missing_policy: {spec.missing_policy}")
+
+    try:
+        if spec.input_kind == InputKind.PRICES:
+            if len(aligned_y) < spec.window + 1:
+                raise ValueError(
+                    f"Not enough aligned price observations ({len(aligned_y)}) for window={spec.window}"
+                )
+            gs_ret_type = _map_return_kind(handles, spec.return_kind)
+            reg_x_list = [
+                handles.econometrics.returns(aligned_df[name], type=gs_ret_type).dropna()
+                for name in pred_names
+            ]
+            reg_y = handles.econometrics.returns(aligned_y, type=gs_ret_type).dropna()
+        elif spec.input_kind == InputKind.RETURNS:
+            if len(aligned_y) < spec.window:
+                raise ValueError(
+                    f"Not enough aligned observations ({len(aligned_y)}) for window={spec.window}"
+                )
+            reg_x_list = [aligned_df[name] for name in pred_names]
+            reg_y = aligned_y
+        else:
+            raise GsQuantUnsupportedSpecError(f"Unsupported input_kind: {spec.input_kind}")
+
+        # Guard against GS Quant's sm.add_constant(..., has_constant='skip') bug:
+        # if fit_intercept=True and any predictor is constant across the sample, GS Quant
+        # silently omits the 1.0 intercept column and shifts predictor column indices by -1!
+        if spec.fit_intercept:
+            for name, s_col in zip(pred_names, reg_x_list):
+                arr = s_col.to_numpy(dtype="float64")
+                if arr.size > 0 and float(np.max(arr)) == float(np.min(arr)):
+                    raise GsQuantUnsupportedSpecError(
+                        f"Predictor '{name}' is constant while fit_intercept=True; "
+                        "gs_quant RollingLinearRegression uses sm.add_constant(has_constant='skip') "
+                        "which silently drops the intercept and shifts coefficient indices."
+                    )
+
+        x_arg: Any = reg_x_list[0] if len(reg_x_list) == 1 else reg_x_list
+        rlr = handles.statistics.RollingLinearRegression(
+            x_arg,
+            reg_y,
+            w=spec.window,
+            fit_intercept=spec.fit_intercept,
+        )
+
+        slice_start = 0 if spec.include_leading_nans else (spec.window - 1)
+        if spec.fit_intercept:
+            intercept_series: pd.Series | None = (
+                rlr.coefficient(0).iloc[slice_start:].astype("float64").rename("intercept")
+            )
+        else:
+            intercept_series = None
+
+        coef_dict = {
+            name: rlr.coefficient(idx).iloc[slice_start:].astype("float64").rename(name)
+            for idx, name in enumerate(pred_names, start=1)
+        }
+        r2_series = rlr.r_squared().iloc[slice_start:].astype("float64").rename("r_squared")
+        fitted_series = (
+            rlr.fitted_values().iloc[slice_start:].astype("float64").rename("fitted_values")
+        )
+        sde_series = (
+            rlr.standard_deviation_of_errors()
+            .iloc[slice_start:]
+            .astype("float64")
+            .rename("standard_deviation_of_errors")
+        )
+    except GsQuantError:
+        raise
+    except Exception as exc:
+        raise GsQuantExecutionError(
+            f"gs_quant RollingLinearRegression execution failed: {exc}"
+        ) from exc
+
+    return RollingRegressionResult(
+        engine="gs_quant",
+        spec=spec,
+        predictor_names=pred_names,
+        intercept=intercept_series,
+        coefficients=coef_dict,
+        r_squared=r2_series,
+        fitted_values=fitted_series,
+        standard_deviation_of_errors=sde_series,
+    )
+
+
 def compute_raw_unaligned_beta_for_diagnostic(
     asset: pd.Series, benchmark: pd.Series, window: int = 20
 ) -> pd.Series:
@@ -355,6 +622,78 @@ def compute_raw_unaligned_beta_for_diagnostic(
     return raw.astype("float64")
 
 
+def compute_raw_zero_mean_correlation_for_diagnostic(
+    x: pd.Series, y: pd.Series, window: int = 20
+) -> pd.Series:
+    """Invoke gs_quant correlation(..., assume_zero_mean=True) directly with ramp=window (diagnostic only)."""
+    handles = _load_gs_quant()
+    try:
+        raw = handles.econometrics.correlation(
+            x,
+            y,
+            w=handles.Window(window, window),
+            type_=handles.SeriesType.PRICES,
+            returns_type=handles.Returns.SIMPLE,
+            assume_zero_mean=True,
+        )
+    except Exception as exc:
+        raise GsQuantExecutionError(f"gs_quant diagnostic correlation failed: {exc}") from exc
+    return raw.astype("float64")
+
+
+def compute_raw_exponential_volatility_for_diagnostic(
+    prices: pd.Series, beta: float = 0.75
+) -> pd.Series:
+    """Invoke gs_quant technicals.exponential_volatility directly (diagnostic use only)."""
+    handles = _load_gs_quant()
+    if handles.technicals is None:
+        raise GsQuantUnavailableError("gs_quant technicals module is unavailable")
+    try:
+        raw = handles.technicals.exponential_volatility(prices, beta=beta)
+    except Exception as exc:
+        raise GsQuantExecutionError(
+            f"gs_quant diagnostic exponential_volatility failed: {exc}"
+        ) from exc
+    return raw.astype("float64")
+
+
+def compute_raw_rolling_regression_for_diagnostic(
+    predictors: pd.Series | list[pd.Series],
+    target: pd.Series,
+    window: int,
+    fit_intercept: bool = True,
+) -> Any:
+    """Invoke gs_quant RollingLinearRegression directly without constant-column guard (diagnostic only)."""
+    handles = _load_gs_quant()
+    if handles.statistics is None:
+        raise GsQuantUnavailableError("gs_quant statistics module is unavailable")
+    try:
+        return handles.statistics.RollingLinearRegression(
+            predictors, target, w=window, fit_intercept=fit_intercept
+        )
+    except Exception as exc:
+        raise GsQuantExecutionError(
+            f"gs_quant diagnostic RollingLinearRegression failed: {exc}"
+        ) from exc
+
+
+def compute_raw_max_drawdown_for_diagnostic(
+    prices: pd.Series, window: int = 20
+) -> pd.Series:
+    """Invoke gs_quant econometrics.max_drawdown directly (diagnostic use only)."""
+    handles = _load_gs_quant()
+    try:
+        raw = handles.econometrics.max_drawdown(
+            prices,
+            w=handles.Window(window, window - 1),
+        )
+    except Exception as exc:
+        raise GsQuantExecutionError(
+            f"gs_quant diagnostic max_drawdown failed: {exc}"
+        ) from exc
+    return raw.astype("float64")
+
+
 def probe_auth_required_sharpe_ratio(prices: pd.Series, window: int = 20) -> pd.Series:
     """Invoke gs_quant sharpe_ratio with RiskFreeRateCurrency.USD to verify auth failure offline."""
     handles = _load_gs_quant()
@@ -363,4 +702,5 @@ def probe_auth_required_sharpe_ratio(prices: pd.Series, window: int = 20) -> pd.
         handles.econometrics.RiskFreeRateCurrency.USD,
         w=window,
     )
+
 
