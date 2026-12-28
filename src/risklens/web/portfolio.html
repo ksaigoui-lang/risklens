@@ -2,14 +2,15 @@
 <html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RiskLens | 仮想ポートフォリオ</title>
 <style>
-*{box-sizing:border-box}body{margin:auto;max-width:940px;padding:16px;background:#eff4f5;color:#163543;font:15px/1.6 system-ui}
-a{color:#006b65}h1{font-size:23px;margin:12px 0 4px}h2{font-size:16px;margin:0}
-select{font:inherit;padding:8px;border-radius:8px;max-width:100%}
-section,aside{padding:12px;background:white;margin:10px 0;border-radius:12px}
-aside{background:#fff6db;border-left:4px solid #dfae42;font-size:14px}
-output{display:block;font-size:13px;overflow-wrap:anywhere;margin-top:8px}
+*{box-sizing:border-box}body{margin:auto;max-width:940px;padding:16px;background:#faf9fc;color:#18181b;font:15px/1.6 system-ui;font-variant-numeric:tabular-nums}
+a{color:#4c3cb8;text-decoration:none;font-weight:600;display:inline-flex;align-items:center;min-height:44px}h1{font-size:23px;margin:10px 0 4px;letter-spacing:-0.02em}h2{font-size:15px;margin:0 0 8px;color:#4f4d64}
+select{font:inherit;padding:8px 12px;border-radius:9px;border:1px solid #d5cde8;background:white;max-width:100%;min-height:44px;margin-top:8px}
+section,aside{padding:18px;background:white;margin:12px 0;border-radius:14px;border:1px solid #e7e3f3}
+aside{background:#fffdf7;border:1.5px dashed #d97706;font-size:14px}
+output{display:block;font-size:13px;overflow-wrap:anywhere;margin-top:8px;color:#64627a}
 canvas{display:block;width:100%;height:140px}#dd{height:105px}
-table{width:100%;text-align:right;font-variant-numeric:tabular-nums}th:first-child{text-align:left}
+.table-wrap{width:100%;overflow-x:auto}
+table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}th,td{padding:10px 6px;border-bottom:1px solid #e7e3f3}th{color:#64627a;font-size:13px}th:first-child,td:first-child{text-align:left}
 </style>
 <a href="/">← RiskLens　個別銘柄</a>
 <h1>仮想ポートフォリオ</h1>
@@ -20,7 +21,7 @@ table{width:100%;text-align:right;font-variant-numeric:tabular-nums}th:first-chi
 <section><h2 id="value"></h2><canvas id="yen"></canvas></section>
 <section><h2 id="loss"></h2><canvas id="dd"></canvas></section>
 <section><h2>日次損失額（元本100万円）</h2>
-<table><thead><tr><th>信頼水準</th><th>VaR</th><th>ES</th></tr></thead><tbody></tbody></table></section>
+<div class="table-wrap"><table><thead><tr><th>信頼水準</th><th>VaR</th><th>ES</th></tr></thead><tbody></tbody></table></div></section>
 </main>
 <aside><strong>試算の前提</strong>　4銘柄各25%に毎期調整。円換算・為替ヘッジなし、共通終値から250期間を複利で集計。税・費用は除外。損失額は等確率ヒストリカル法。99%の尾部は2.5件相当です。</aside>
 <script src="/plot.js"></script>
@@ -30,8 +31,8 @@ const yen=n=>Math.round(n).toLocaleString('ja')+' 円';
 let rows=[];
 function draw(){
   if($('main').hidden)return;
-  plot($('#yen'),rows,[['yen','#00796e']]);
-  plot($('#dd'),rows,[['dd','#be4955']]);
+  plot($('#yen'),rows,[['yen','#6d5ce7']]);
+  plot($('#dd'),rows,[['dd','#be2d3c']]);
 }
 window.onresize=draw;
 $('select').onchange=async ()=>{

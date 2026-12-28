@@ -153,6 +153,7 @@
     injectShellStyles();
 
     const activeNav = detectActiveNav();
+    document.body.setAttribute("data-rl-nav", activeNav);
     document.body.classList.add("rl-has-shell");
 
     // 1. Wrap existing non-script body children into .rl-main-content FIRST in DOM

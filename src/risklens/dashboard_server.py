@@ -81,6 +81,7 @@ DASHBOARD_HTML_PATH = WEB_DIR / "dashboard.html"
 STATIC_ASSET_ALLOWLIST: dict[str, tuple[str, str]] = {
     "/plot.js": ("plot.js", "text/javascript; charset=utf-8"),
     "/shell.js": ("shell.js", "text/javascript; charset=utf-8"),
+    "/theme.css": ("theme.css", "text/css; charset=utf-8"),
 }
 MAX_REQUEST_BYTES = 1_048_576
 DEFAULT_SHOCK_PRESET_ID = "us_down10_fx_down5"
@@ -88,12 +89,14 @@ MARKET_WINDOW_DAYS = 250
 
 
 def _inject_unified_shell(html: str, nav_key: str) -> str:
-    """Attach the unified sidebar shell script and nav key to an HTML document."""
-    nav_meta = f'<meta name="rl-nav" content="{nav_key}">'
+    """Attach unified theme stylesheet, nav metadata, and sidebar shell script."""
+    nav_meta = f'<meta name="rl-nav" content="{nav_key}"><link rel="stylesheet" href="/theme.css">'
     shell_tag = '<script src="/shell.js" defer></script>'
     out = html
-    if "<head>" in out:
-        out = out.replace("<head>", f"<head>\n  {nav_meta}", 1)
+    if "</head>" in out:
+        out = out.replace("</head>", f"  {nav_meta}\n</head>", 1)
+    elif "</style>" in out:
+        out = out.replace("</style>", f"</style>{nav_meta}", 1)
     elif "<meta charset=" in out:
         out = out.replace("<meta charset=", f"{nav_meta}<meta charset=", 1)
 

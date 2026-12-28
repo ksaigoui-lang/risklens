@@ -2,24 +2,26 @@
 <html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RiskLens | 銘柄比較</title>
 <style>
-*{box-sizing:border-box}body{margin:auto;max-width:1040px;padding:22px 14px;background:#edf3f4;color:#16364a;font:15px/1.6 system-ui;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}body{margin:auto;max-width:1040px;padding:22px 14px;background:#faf9fc;color:#18181b;font:15px/1.6 system-ui;font-variant-numeric:tabular-nums;overflow-x:hidden}
 header,form,nav,.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
-header,.row{justify-content:space-between}header{font-weight:bold;color:#086863}
-h1{font-size:26px;margin:20px 0 8px}h2{font-size:17px;margin:0 0 6px}
-section,aside{background:white;border-radius:14px;padding:17px;margin:14px 0}
-aside{background:#fff5dc;border-left:4px solid #d99930;font-size:14px}
-input,button,select{border-radius:8px;background:white;color:inherit;font:inherit;padding:9px;border:1px solid #96b0b6}
-button{cursor:pointer}button[type=submit]{background:#00665d;color:white}
-input{min-width:0;flex:1}small,output{color:#466171}output{display:block;margin-top:10px;overflow-wrap:anywhere;font-weight:bold}
+header,.row{justify-content:space-between}header{font-weight:bold;color:#4c3cb8;padding-bottom:12px;border-bottom:1px solid #e7e3f3}
+h1{font-size:24px;margin:20px 0 8px;letter-spacing:-0.02em}h2{font-size:16px;margin:0 0 6px;color:#4f4d64}
+section,aside{background:white;border-radius:14px;padding:18px;margin:14px 0;border:1px solid #e7e3f3}
+aside{background:#fffdf7;border:1.5px dashed #d97706;font-size:14px}
+input,button,select{border-radius:9px;background:white;color:inherit;font:inherit;padding:9px 12px;border:1px solid #d5cde8;min-height:44px}
+button{cursor:pointer;font-weight:600}button[type=submit]{background:#6d5ce7;border-color:#6d5ce7;color:white}
+#demo{color:#4c3cb8;border-color:#d5cde8;background:white}
+input{min-width:0;flex:1}small,output{color:#64627a}output{display:block;margin-top:10px;overflow-wrap:anywhere;font-weight:600}
 canvas{display:block;width:100%;height:245px}nav{font-size:13px;margin:10px 0}
 i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
-table{width:100%;font-size:14px;border-spacing:2px;text-align:right}
-td,th{padding:6px 2px}th:first-child{text-align:left;overflow-wrap:anywhere}
+.table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;font-size:14px;border-spacing:2px;text-align:right;font-variant-numeric:tabular-nums}
+td,th{padding:7px 4px}th:first-child{text-align:left;overflow-wrap:anywhere}
 #heat{table-layout:fixed;text-align:center}#heat td{border-radius:4px}
-#stats td,#stats th{border-bottom:1px solid #e6eced}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,410px),1fr));gap:12px}
+#stats{border-collapse:collapse}#stats td,#stats th{border-bottom:1px solid #e7e3f3}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,410px),1fr));gap:14px}
 .grid section{margin:0;min-width:0}
-@media(max-width:520px){section{padding:12px 9px}table{font-size:12px}#heat{font-size:11px;border-spacing:1px}#heat td{padding:7px 0}canvas{height:215px}}
+@media(max-width:520px){section{padding:14px 12px}table{font-size:12px}#heat{font-size:11px;border-spacing:1px}#heat td{padding:7px 0}canvas{height:215px}form{flex-direction:column;align-items:stretch}form input,form button{width:100%}}
 </style>
 <header>RiskLens　/　円建て比較<button id="demo">合成デモ</button></header>
 <h1>銘柄比較と相関</h1>
@@ -29,9 +31,9 @@ td,th{padding:6px 2px}th:first-child{text-align:left;overflow-wrap:anywhere}
 <main hidden>
 <section><h2>円建て価格の推移</h2><small>共通の開始日を100とした指数</small><nav></nav><canvas id="paths"></canvas></section>
 <div class="grid">
-<section><h2>リターンの相関</h2><small>行と列の番号は上の凡例に対応　<span style="color:#ac441d">−1</span> ｜ 0 ｜ <span style="color:#007065">+1</span></small>
-<table id="heat"></table></section>
-<section><h2>過去の指標</h2><table id="stats"></table>
+<section><h2>リターンの相関</h2><small>行と列の番号は上の凡例に対応　<span style="color:#be2d3c">−1</span> ｜ 0 ｜ <span style="color:#4c3cb8">+1</span></small>
+<div class="table-wrap"><table id="heat"></table></div></section>
+<section><h2>過去の指標</h2><div class="table-wrap"><table id="stats"></table></div>
 <small>β米・β日 は NASDAQ総合・日経225 に対する感応度。ボラは年率、DD は最大下落率。算出不能は — 。</small></section>
 </div>
 <!--panels-->
@@ -54,8 +56,8 @@ function graph(canvas,lines,labels,range){
  c.font='11px monospace';
  for(let i=0;i<=4;i++){
    const a=lo+(hi-lo)*i/4;
-   c.fillStyle='#e2ebec';c.fillRect(48,y(a),w-58,1);
-   c.fillStyle='#466171';c.fillText(fmt(a),1,y(a)+4,43);
+   c.fillStyle='#ece9f6';c.fillRect(48,y(a),w-58,1);
+   c.fillStyle='#64627a';c.fillText(fmt(a),1,y(a)+4,43);
  }
  c.fillText(labels[0],45,h-5);c.fillText(labels.at(-1),w-78,h-5);
  lines.forEach((line,j)=>{
@@ -79,7 +81,7 @@ function render(){
  $('nav').innerHTML=names.map((s,i)=>'<span><i style="background:'+colors[i]+'"></i>'+(i+1)+' '+s+'</span>').join('');
  $('#heat').innerHTML='<tr><th></th>'+names.map((s,i)=>'<th>'+(i+1)+'</th>').join('')+'</tr>'+
  data.correlation.map((row,i)=>'<tr><th>'+(i+1)+'</th>'+row.map(x=>{
-   const color=x<0?'171,61,21':'0,107,98';
+   const color=x<0?'190,45,60':'109,92,231';
    return '<td style="background:rgba('+color+','+Math.abs(x)+');color:'+(Math.abs(x)>.65?'white':'inherit')+'">'+fmt(x)+'</td>';
  }).join('')+'</tr>').join('');
  $('#stats').innerHTML='<tr><th>銘柄</th><th>β米</th><th>β日</th><th>ボラ%</th><th>DD%</th><th>シャープ</th></tr>'+
