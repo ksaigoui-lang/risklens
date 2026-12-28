@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RiskLens｜ポートフォリオ概要</title>
+  <style>
+    :root {
+      --bg: #faf9fc;
+      --surface: #ffffff;
+      --surface-subtle: #f5f3fa;
+      --text: #18181b;
+      --muted: #64627a;
+      --border: #e7e3f3;
+      --border-strong: #d5cde8;
+      --accent: #6d5ce7;
+      --accent-hover: #5b4ad6;
+      --accent-tint: #f3f0ff;
+      --accent-border: #d8d0f8;
+      --accent-ink: #4c3cb8;
+      --assump-bg: #fffdf7;
+      --assump-border: #d97706;
+      --assump-tint: #fef3c7;
+      --assump-ink: #92400e;
+      --gain: #0f7b55;
+      --loss: #be2d3c;
+      --neutral-num: #475569;
+      --error-bg: #fef2f2;
+      --error-border: #dc2626;
+      --error-ink: #991b1b;
+      --radius: 14px;
+      --radius-sm: 10px;
+      --shadow-sm: 0 1px 2px rgba(24, 24, 27, 0.04);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      font-size: 15px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .rl-page {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 24px 56px;
+    }
+
+    /* Top bar */
+    .dash-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dash-title-group {
+      min-width: 0;
+    }
+
+    .dash-eyebrow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .brand-mark {
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--accent-ink);
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .dash-meta {
+      margin: 4px 0 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dash-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Permanent Mode Badge */
+    .mode-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .mode-pill .mode-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .mode-pill.is-demo {
+      background: var(--accent-tint);
+      border-color: var(--accent-border);
+      color: var(--accent-ink);
+    }
+
+    .mode-pill.is-demo .mode-dot {
+      background: var(--accent);
+    }
+
+    .mode-pill.is-market {
+      background: #f5f3ff;
+      border-color: #c4b5fd;
+      color: #5b21b6;
+    }
+
+    .mode-pill.is-market .mode-dot {
+      background: #7c3aed;
+    }
+
+    .mode-pill.is-local {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+      color: #0f172a;
+    }
+
+    .mode-pill.is-local .mode-dot {
+      background: #0f172a;
+    }
+
+    /* Segmented mode toggle */
+    .seg-group {
+      display: inline-flex;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 0 14px;
+      min-height: 44px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+      white-space: nowrap;
+    }
+
+    .seg-btn:hover {
+      color: var(--text);
+    }
+
+    .seg-btn.is-active {
+      background: var(--surface);
+      color: var(--accent-ink);
+      border-color: var(--accent-border);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .seg-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Market ticker toolbar */
+    .market-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 16px;
+      margin-bottom: 18px;
+    }
+
+    .market-bar[hidden] {
+      display: none;
+    }
+
+    .market-bar label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .market-bar input {
+      flex: 1;
+      min-width: 180px;
+      min-height: 44px;
+      padding: 8px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      font: inherit;
+      font-size: 0.9rem;
+      color: var(--text);
+      background: var(--bg);
+    }
+
+    .market-bar input:focus {
+      outline: 2px solid var(--accent-border);
+      border-color: var(--accent);
+      background: var(--surface);
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #ffffff;
+      font: inherit;
+      font-size: 0.86rem;
+      font-weight: 600;
+      padding: 0 16px;
+      min-height: 44px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-outline {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 0 14px;
+      min-height: 44px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-outline:hover {
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    /* Legend strip (Fact vs Assumption) */
+    .legend-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 20px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .legend-items {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-swatch {
+      display: inline-block;
+      width: 16px;
+      height: 10px;
+      border-radius: 3px;
+    }
+
+    .swatch-fact {
+      background: var(--surface);
+      border: 1.5px solid var(--border-strong);
+    }
+
+    .swatch-assump {
+      background: var(--assump-bg);
+      border: 1.5px dashed var(--assump-border);
+    }
+
+    /* Status & Error banners */
+    .status-line {
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+      min-height: 20px;
+    }
+
+    .error-banner {
+      background: var(--error-bg);
+      border: 1px solid var(--error-border);
+      color: var(--error-ink);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.88rem;
+    }
+
+    .error-banner[hidden] {
+      display: none;
+    }
+
+    /* 6-Card Dashboard Grid (Mercury + Linear + Stripe) */
+    .dash-grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+    }
+
+    .card-fact {
+      border: 1px solid var(--border);
+    }
+
+    .card-hero {
+      border-top: 3px solid var(--accent);
+    }
+
+    .card-assumption {
+      background: var(--assump-bg);
+      border: 1.5px dashed var(--assump-border);
+    }
+
+    .span-7 { grid-column: span 7; }
+    .span-5 { grid-column: span 5; }
+    .span-6 { grid-column: span 6; }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .card-label {
+      margin: 0;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.01em;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .tag-fact {
+      background: var(--surface-subtle);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    .tag-assump {
+      background: var(--assump-tint);
+      color: var(--assump-ink);
+      border: 1px dashed var(--assump-border);
+    }
+
+    .tag-warn {
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #f59e0b;
+    }
+
+    /* Big numbers (Mercury hero + Stripe tabular) */
+    .num {
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1;
+    }
+
+    .hero-number {
+      font-size: 2.25rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      color: var(--text);
+      margin-bottom: 16px;
+      word-break: break-word;
+    }
+
+    .shock-number {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      margin-bottom: 4px;
+    }
+
+    .shock-rate {
+      font-size: 0.96rem;
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+
+    .num-gain { color: var(--gain); }
+    .num-loss { color: var(--loss); }
+    .num-zero { color: var(--neutral-num); }
+
+    /* Asset class composition bar */
+    .comp-bar {
+      display: flex;
+      height: 6px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--surface-subtle);
+      margin-bottom: 14px;
+      gap: 2px;
+    }
+
+    .comp-seg-us { background: var(--accent); }
+    .comp-seg-jp { background: #a89cf0; }
+    .comp-seg-cash { background: #d5cde8; }
+
+    .comp-list {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .comp-item {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+
+    .comp-item-label {
+      font-size: 0.74rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .comp-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .comp-item-val {
+      font-size: 0.94rem;
+      font-weight: 700;
+      text-align: right;
+      margin-top: 3px;
+    }
+
+    .comp-item-sub {
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-align: right;
+    }
+
+    /* Shock factor chips */
+    .factor-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .factor-cell {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid #f3d9a4;
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .factor-cell-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .factor-cell-val {
+      font-size: 0.88rem;
+      font-weight: 700;
+      text-align: right;
+      margin-top: 2px;
+    }
+
+    /* Metric pair (VaR / ES, Beta) */
+    .metric-pair {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 12px;
+    }
+
+    .metric-tile {
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+
+    .metric-tile-label {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .metric-tile-val {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      text-align: right;
+      color: var(--text);
+    }
+
+    .metric-tile-sub {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-align: right;
+      margin-top: 4px;
+    }
+
+    /* Stripe-style compact table for risk contribution */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table.rl-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+
+    table.rl-table th,
+    table.rl-table td {
+      padding: 10px 6px;
+      border-bottom: 1px solid var(--border);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    table.rl-table th {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.01em;
+    }
+
+    table.rl-table th:first-child,
+    table.rl-table td:first-child {
+      text-align: left;
+      white-space: normal;
+    }
+
+    table.rl-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .rc-name {
+      font-weight: 600;
+      color: var(--text);
+      display: block;
+    }
+
+    .rc-sym {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .rc-bar-track {
+      width: 100%;
+      min-width: 56px;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    .rc-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+
+    /* Card Footer */
+    .card-foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .card-assumption .card-foot {
+      border-top-color: #f3d9a4;
+    }
+
+    .detail-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--accent-ink);
+      text-decoration: none;
+      font-weight: 600;
+      min-height: 44px;
+      padding: 0 4px;
+    }
+
+    .detail-link:hover {
+      text-decoration: underline;
+    }
+
+    /* Quiet assumptions footer */
+    .assumptions-strip {
+      margin-top: 22px;
+      padding: 14px 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .assumptions-strip summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--text);
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+    }
+
+    .assumptions-strip ul {
+      margin: 8px 0 0;
+      padding-left: 18px;
+    }
+
+    .assumptions-strip li {
+      margin-bottom: 4px;
+    }
+
+    /* Responsive <= 960px */
+    @media (max-width: 960px) {
+      .span-7, .span-5, .span-6 {
+        grid-column: span 12;
+      }
+    }
+
+    /* Mobile 390px strict no-overflow & 44px tap targets */
+    @media (max-width: 600px) {
+      .rl-page {
+        padding: 16px 14px 40px;
+      }
+
+      h1 {
+        font-size: 1.28rem;
+      }
+
+      .card {
+        padding: 18px 16px;
+      }
+
+      .hero-number {
+        font-size: 1.85rem;
+      }
+
+      .shock-number {
+        font-size: 1.65rem;
+      }
+
+      .metric-tile-val {
+        font-size: 1.28rem;
+      }
+
+      .comp-list,
+      .factor-row,
+      .metric-pair {
+        grid-template-columns: 1fr;
+      }
+
+      .dash-controls {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .seg-group {
+        width: 100%;
+      }
+
+      .seg-btn {
+        flex: 1;
+        text-align: center;
+        padding: 0 8px;
+      }
+
+      .market-bar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .market-bar input,
+      .market-bar .btn-primary {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body data-rl-page="dashboard">
+  <div class="rl-page">
+    <header class="dash-head">
+      <div class="dash-title-group">
+        <div class="dash-eyebrow">
+          <span class="brand-mark">RiskLens</span>
+          <span id="modeBadge" class="mode-pill is-demo" role="status">
+            <span class="mode-dot" aria-hidden="true"></span>
+            <span id="modeBadgeText">合成デモ</span>
+          </span>
+        </div>
+        <h1>ポートフォリオ概要</h1>
+        <p class="dash-meta" id="dashMeta">読み込み中…</p>
+      </div>
+
+      <div class="dash-controls">
+        <div class="seg-group" role="group" aria-label="データモード切替">
+          <button type="button" id="modeDemoBtn" class="seg-btn is-active" data-mode="demo">合成デモ</button>
+          <button type="button" id="modeMarketBtn" class="seg-btn" data-mode="market">実価格</button>
+          <button type="button" id="modeLocalBtn" class="seg-btn" data-mode="local" hidden>実保有</button>
+        </div>
+      </div>
+    </header>
+
+    <form id="marketBar" class="market-bar" hidden>
+      <label for="marketTickersInput">参照銘柄（2〜8件・仮想100万円）</label>
+      <input id="marketTickersInput" type="text" value="AAPL, MSFT, 7203.T, 6758.T" aria-label="実価格モードのティッカー" />
+      <button type="submit" id="marketApplyBtn" class="btn-primary">実価格で更新</button>
+    </form>
+
+    <div class="legend-strip" aria-label="事実と前提の視覚区分">
+      <div class="legend-items">
+        <span class="legend-item"><span class="legend-swatch swatch-fact"></span>実線：基準値・過去データ推定</span>
+        <span class="legend-item"><span class="legend-swatch swatch-assump"></span>破線アンバー：仮定シナリオ（ショック想定）</span>
+      </div>
+      <span id="modeDescText">架空ポートフォリオ（実保有ではありません）</span>
+    </div>
+
+    <div id="errorBanner" class="error-banner" role="alert" hidden>
+      <div><strong>取得・算出不可：</strong><span id="errorMessage"></span></div>
+      <button type="button" id="fallbackDemoBtn" class="btn-outline">合成デモへ戻る</button>
+    </div>
+
+    <div id="statusLine" class="status-line" aria-live="polite"></div>
+
+    <main id="dashGrid" class="dash-grid" aria-label="主要リスク指標カード">
+      <!-- Card 1: Portfolio Total Value (Fact / Hero) -->
+      <section id="cardTotal" class="card card-fact card-hero span-7" aria-label="ポートフォリオ総額">
+        <div>
+          <div class="card-top">
+            <h2 class="card-label">ポートフォリオ総額</h2>
+            <span class="tag tag-fact" id="totalBasisTag">事実・基準値</span>
+          </div>
+          <div class="hero-number num" id="valTotalJpy">—</div>
+          <div class="comp-bar" id="compBar" aria-hidden="true"></div>
+          <div class="comp-list" id="compList"></div>
+        </div>
+        <div class="card-foot">
+          <span class="num" id="valUsdjpyFoot">USD/JPY —</span>
+          <a class="detail-link" href="/shock">保有・基準評価の詳細 →</a>
+        </div>
+      </section>
+
+      <!-- Card 2: Shock Preset (Assumption / Dashed Amber) -->
+      <section id="cardShockPreset" class="card card-assumption span-5" aria-label="ショックプリセット試算">
+        <div>
+          <div class="card-top">
+            <h2 class="card-label" id="shockPresetTitle">ショック試算（米株 −10%・ドル円 −5%）</h2>
+            <span class="tag tag-assump">仮定・前提</span>
+          </div>
+          <div class="shock-number num num-zero" id="valShockPnl">—</div>
+          <div class="shock-rate num num-zero" id="valShockRate">—</div>
+          <div class="factor-row" aria-label="3要因分解">
+            <div class="factor-cell">
+              <div class="factor-cell-label">現地株要因</div>
+              <div class="factor-cell-val num" id="valShockEq">—</div>
+            </div>
+            <div class="factor-cell">
+              <div class="factor-cell-label">為替要因</div>
+              <div class="factor-cell-val num" id="valShockFx">—</div>
+            </div>
+            <div class="factor-cell">
+              <div class="factor-cell-label">交差項</div>
+              <div class="factor-cell-val num" id="valShockCross">—</div>
+            </div>
+          </div>
+        </div>
+        <div class="card-foot">
+          <span class="num" id="valShockPostTotal">試算後総額 —</span>
+          <a class="detail-link" href="/shock">ショック条件を変更 →</a>
+        </div>
+      </section>
+
+      <!-- Card 3: 95% VaR & ES -->
+      <section id="cardVar95" class="card card-fact span-6" aria-label="1日95% VaR・ES">
+        <div>
+          <div class="card-top">
+            <h2 class="card-label">1日 95% VaR・ES（損失想定）</h2>
+            <span class="tag tag-fact" id="tagVar95Obs">過去データ</span>
+          </div>
+          <div class="metric-pair">
+            <div class="metric-tile">
+              <div class="metric-tile-label">95% VaR（1日）</div>
+              <div class="metric-tile-val num" id="valVar95Jpy">—</div>
+              <div class="metric-tile-sub num" id="valVar95Rate">—</div>
+            </div>
+            <div class="metric-tile">
+              <div class="metric-tile-label">95% ES（尾部平均）</div>
+              <div class="metric-tile-val num" id="valEs95Jpy">—</div>
+              <div class="metric-tile-sub num" id="valEs95Rate">—</div>
+            </div>
+          </div>
+        </div>
+        <div class="card-foot">
+          <span class="num" id="footVar95">等確率ヒストリカル・損失を正で表示</span>
+          <a class="detail-link" href="/shock#historicalVarSection">VaR / バックテスト →</a>
+        </div>
+      </section>
+
+      <!-- Card 4: 99% VaR & ES -->
+      <section id="cardVar99" class="card card-fact span-6" aria-label="1日99% VaR・ES">
+        <div>
+          <div class="card-top">
+            <h2 class="card-label">1日 99% VaR・ES（参考）</h2>
+            <span class="tag tag-warn" id="tagVar99Warn">サンプル薄注意</span>
+          </div>
+          <div class="metric-pair">
+            <div class="metric-tile">
+              <div class="metric-tile-label">99% VaR（1日）</div>
+              <div class="metric-tile-val num" id="valVar99Jpy">—</div>
+              <div class="metric-tile-sub num" id="valVar99Rate">—</div>
+            </div>
+            <div class="metric-tile">
+              <div class="metric-tile-label">99% ES（尾部平均）</div>
+              <div class="metric-tile-val num" id="valEs99Jpy">—</div>
+              <div class="metric-tile-sub num" id="valEs99Rate">—</div>
+            </div>
+          </div>
+        </div>
+        <div class="card-foot">
+          <span class="num" id="footVar99">最悪1%水準の参考値</span>
+          <a class="detail-link" href="/shock#sensitivitySection">仮定感度を確認 →</a>
+        </div>
+      </section>
+
+      <!-- Card 5: Top Risk Contributors -->
+      <section id="cardRiskContrib" class="card card-fact span-7" aria-label="リスク寄与度上位">
+        <div>
+          <div class="card-top">
+            <h2 class="card-label">リスク寄与度 上位（過去共分散）</h2>
+            <span class="tag tag-fact num" id="tagPortVol">年率ボラ —</span>
+          </div>
+          <div class="table-wrap">
+            <table class="rl-table" id="riskContribTable">
+              <thead>
+                <tr>
+                  <th>銘柄</th>
+                  <th>保有比率</th>
+                  <th>リスク寄与率</th>
+                  <th>1日寄与ボラ</th>
+                </tr>
+              </thead>
+              <tbody id="riskContribTbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card-foot">
+          <span id="footRiskContrib">過去の円建てリターン共分散による寄与順</span>
+          <a class="detail-link" href="/optimization">配分比較 →</a>
+        </div>
+      </section>
+
+      <!-- Card 6: Benchmark Beta (NASDAQ & Nikkei 225) -->
+      <section id="cardBeta" class="card card-fact span-5" aria-label="対NASDAQ・日経225 beta">
+        <div>
+          <div class="card-top">
+            <h2 class="card-label">対 NASDAQ ／ 日経225 Beta</h2>
+            <span class="tag tag-fact" id="tagBetaBasis">過去データ</span>
+          </div>
+          <div class="metric-pair">
+            <div class="metric-tile">
+              <div class="metric-tile-label">対 NASDAQ（^IXIC）</div>
+              <div class="metric-tile-val num" id="valBetaNasdaq">—</div>
+              <div class="metric-tile-sub">円換算ベース β</div>
+            </div>
+            <div class="metric-tile">
+              <div class="metric-tile-label">対 日経225（^N225）</div>
+              <div class="metric-tile-val num" id="valBetaNikkei">—</div>
+              <div class="metric-tile-sub">円建てベース β</div>
+            </div>
+          </div>
+          <p class="dash-meta" id="betaNote" style="margin-top:8px;"></p>
+        </div>
+        <div class="card-foot">
+          <span class="num" id="footBetaObs">—</span>
+          <a class="detail-link" href="/compare">銘柄比較・相関 →</a>
+        </div>
+      </section>
+    </main>
+
+    <details class="assumptions-strip" id="assumptionsDetails">
+      <summary>データ区分・計算前提・限界を確認（過去データと前提条件のみ）</summary>
+      <p id="metaHistoryLine" style="margin:6px 0;"></p>
+      <ul id="assumptionsList"></ul>
+    </details>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const state = {
+        mode: "auto",
+        tickers: "AAPL, MSFT, 7203.T, 6758.T",
+        loading: false,
+      };
+
+      const $ = (id) => document.getElementById(id);
+
+      function esc(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function fmtJpy(val, signed) {
+        if (val === null || val === undefined || !Number.isFinite(Number(val))) return "—";
+        const n = Math.round(Number(val));
+        if (signed) {
+          if (n > 0) return "+" + n.toLocaleString("ja-JP") + " 円";
+          if (n < 0) return "−" + Math.abs(n).toLocaleString("ja-JP") + " 円";
+          return "±0 円";
+        }
+        return n.toLocaleString("ja-JP") + " 円";
+      }
+
+      function fmtPct(dec, signed, digits) {
+        if (dec === null || dec === undefined || !Number.isFinite(Number(dec))) return "—";
+        const d = digits !== undefined ? digits : 2;
+        const p = Number(dec) * 100;
+        if (signed) {
+          if (p > 1e-9) return "+" + p.toFixed(d) + "%";
+          if (p < -1e-9) return "−" + Math.abs(p).toFixed(d) + "%";
+          return "±0.00%";
+        }
+        return p.toFixed(d) + "%";
+      }
+
+      function fmtBeta(val) {
+        if (val === null || val === undefined || !Number.isFinite(Number(val))) return "—";
+        return Number(val).toFixed(2);
+      }
+
+      function signClass(val) {
+        const n = Number(val);
+        if (!Number.isFinite(n) || Math.abs(n) < 1e-9) return "num-zero";
+        return n > 0 ? "num-gain" : "num-loss";
+      }
+
+      function setModeUi(activeMode, hasLocal) {
+        const demoBtn = $("modeDemoBtn");
+        const marketBtn = $("modeMarketBtn");
+        const localBtn = $("modeLocalBtn");
+        localBtn.hidden = !hasLocal;
+
+        [demoBtn, marketBtn, localBtn].forEach((btn) => {
+          btn.classList.toggle("is-active", btn.dataset.mode === activeMode);
+        });
+        $("marketBar").hidden = activeMode !== "market";
+      }
+
+      function renderDashboard(data) {
+        $("errorBanner").hidden = true;
+        state.mode = data.view_mode;
+        setModeUi(data.view_mode, Boolean(data.has_local_holdings));
+
+        // Permanent mode badge
+        const badge = $("modeBadge");
+        badge.className = "mode-pill is-" + data.view_mode;
+        $("modeBadgeText").textContent = data.mode_badge;
+        $("modeDescText").textContent = data.mode_description || "";
+
+        // Notify shell if present
+        document.dispatchEvent(new CustomEvent("risklens:mode", {
+          detail: { view_mode: data.view_mode, mode_badge: data.mode_badge }
+        }));
+
+        const sm = data.series_meta || {};
+        $("dashMeta").textContent =
+          (data.valuation_as_of || "—") +
+          " · 過去観測 " + (sm.n_observations || "—") + " 営業日（" +
+          (sm.start_date || "—") + " 〜 " + (sm.end_date || "—") + "）";
+
+        // Card 1: Portfolio Total
+        const pf = data.portfolio;
+        $("totalBasisTag").textContent = data.is_real_holdings
+          ? "事実・ローカル保有"
+          : (data.is_demo ? "基準値・合成デモ" : "基準値・仮想100万円");
+        $("valTotalJpy").textContent = fmtJpy(pf.total_base_value_jpy, false);
+        $("valUsdjpyFoot").textContent = data.usdjpy !== null && data.usdjpy !== undefined
+          ? "基準 USD/JPY " + Number(data.usdjpy).toFixed(2) + " 円 · " + pf.holding_count + " 銘柄"
+          : "国内円建てのみ · " + pf.holding_count + " 銘柄";
+
+        const segClass = {
+          us_equity: "comp-seg-us",
+          jp_equity: "comp-seg-jp",
+          jpy_cash: "comp-seg-cash",
+        };
+        const dotColor = {
+          us_equity: "#6d5ce7",
+          jp_equity: "#a89cf0",
+          jpy_cash: "#d5cde8",
+        };
+        $("compBar").innerHTML = pf.asset_classes
+          .filter((a) => a.share > 0)
+          .map((a) => '<span class="' + segClass[a.asset_class] + '" style="width:' + (a.share * 100).toFixed(2) + '%"></span>')
+          .join("");
+        $("compList").innerHTML = pf.asset_classes.map((a) => (
+          '<div class="comp-item">' +
+            '<div class="comp-item-label"><span class="comp-dot" style="background:' + dotColor[a.asset_class] + '"></span>' + esc(a.label) + "</div>" +
+            '<div class="comp-item-val num">' + esc(fmtJpy(a.value_jpy, false)) + "</div>" +
+            '<div class="comp-item-sub num">' + esc(fmtPct(a.share, false, 1)) + "</div>" +
+          "</div>"
+        )).join("");
+
+        // Card 2: Shock Preset (US -10%, FX -5%)
+        const sp = data.shock_preset;
+        const ss = sp.summary;
+        $("shockPresetTitle").textContent = "ショック試算（" + (sp.scenario.label || "米株-10%＋ドル円-5%") + "）";
+        const pnlEl = $("valShockPnl");
+        pnlEl.textContent = fmtJpy(ss.total_pnl_jpy, true);
+        pnlEl.className = "shock-number num " + signClass(ss.total_pnl_jpy);
+
+        const rateEl = $("valShockRate");
+        rateEl.textContent = "基準総額比 " + fmtPct(ss.total_return_jpy, true, 2);
+        rateEl.className = "shock-rate num " + signClass(ss.total_return_jpy);
+
+        const setFactor = (id, val) => {
+          const node = $(id);
+          node.textContent = fmtJpy(val, true);
+          node.className = "factor-cell-val num " + signClass(val);
+        };
+        setFactor("valShockEq", ss.total_local_equity_pnl_jpy);
+        setFactor("valShockFx", ss.total_fx_pnl_jpy);
+        setFactor("valShockCross", ss.total_cross_term_pnl_jpy);
+        $("valShockPostTotal").textContent = "試算後総額 " + fmtJpy(ss.total_post_shock_value_jpy, false);
+
+        // Card 3: 95% VaR & ES
+        const v95 = data.var_es_95;
+        $("tagVar95Obs").textContent = "観測 " + v95.n_observations + " 日";
+        $("valVar95Jpy").textContent = fmtJpy(v95.var_jpy, false);
+        $("valVar95Rate").textContent = "総額比 " + fmtPct(v95.var_rate, false, 2);
+        $("valEs95Jpy").textContent = fmtJpy(v95.es_jpy, false);
+        $("valEs95Rate").textContent = "総額比 " + fmtPct(v95.es_rate, false, 2);
+        $("footVar95").textContent = "尾部 " + Number(v95.tail_obs_count).toFixed(1) + " 件相当・等確率ヒストリカル";
+
+        // Card 4: 99% VaR & ES
+        const v99 = data.var_es_99;
+        $("tagVar99Warn").textContent = v99.is_thin_sample
+          ? "尾部 " + Number(v99.tail_obs_count).toFixed(1) + " 件・サンプル薄"
+          : "観測 " + v99.n_observations + " 日";
+        $("valVar99Jpy").textContent = fmtJpy(v99.var_jpy, false);
+        $("valVar99Rate").textContent = "総額比 " + fmtPct(v99.var_rate, false, 2);
+        $("valEs99Jpy").textContent = fmtJpy(v99.es_jpy, false);
+        $("valEs99Rate").textContent = "総額比 " + fmtPct(v99.es_rate, false, 2);
+        $("footVar99").textContent = "最大DD " + fmtPct(data.max_drawdown.full_period_mdd_rate, true, 2) +
+          "（" + data.max_drawdown.full_peak_date + " → " + data.max_drawdown.full_trough_date + "）";
+
+        // Card 5: Top Risk Contributors
+        const rc = data.risk_contribution;
+        $("tagPortVol").textContent = rc.is_defined
+          ? "年率ボラ " + fmtPct(rc.portfolio_vol_annualized, false, 1)
+          : "分散ゼロ";
+        const top = rc.top_holdings || [];
+        if (!rc.is_defined) {
+          $("riskContribTbody").innerHTML =
+            '<tr><td colspan="4" style="text-align:left;color:var(--muted);">' +
+            esc(rc.undefined_reason || "全体分散がゼロのためリスク寄与率は未定義です。") + "</td></tr>";
+        } else {
+          $("riskContribTbody").innerHTML = top.map((h) => {
+            const share = h.risk_contribution_share;
+            const barW = share !== null ? Math.max(0, Math.min(100, share * 100)) : 0;
+            const shareText = share === null ? "未定義" : fmtPct(share, share < 0, 1);
+            const volText = h.component_vol_daily_jpy === null ? "—" : fmtJpy(h.component_vol_daily_jpy, false);
+            return (
+              "<tr>" +
+                '<td><span class="rc-name">' + esc(h.name) + '</span><span class="rc-sym">' + esc(h.symbol) + "</span></td>" +
+                '<td class="num">' + esc(fmtPct(h.weight, false, 1)) + "</td>" +
+                '<td class="num"><strong>' + esc(shareText) + '</strong><div class="rc-bar-track"><div class="rc-bar-fill" style="width:' + barW.toFixed(1) + '%"></div></div></td>' +
+                '<td class="num">' + esc(volText) + "</td>" +
+              "</tr>"
+            );
+          }).join("");
+        }
+
+        // Card 6: Benchmark Beta
+        const bb = data.benchmark_beta || {};
+        $("tagBetaBasis").textContent = bb.is_available ? "共通営業日" : "未取得";
+        $("valBetaNasdaq").textContent = fmtBeta(bb.nasdaq_beta);
+        $("valBetaNikkei").textContent = fmtBeta(bb.nikkei_beta);
+        $("betaNote").textContent = bb.note || "";
+        $("footBetaObs").textContent = bb.basis_label || "";
+
+        // Assumptions details
+        $("metaHistoryLine").textContent =
+          "履歴ソース：" + (sm.history_source_label || "—") +
+          "（欠損除外 " + (sm.dropped_missing_days != null ? sm.dropped_missing_days : "—") + " 日・0埋めなし）";
+        const allNotes = []
+          .concat(data.assumptions || [])
+          .concat(data.excluded_factors || [])
+          .concat(["過去データおよび指定前提に基づく可視化であり、将来の予測や投資推奨ではありません。"]);
+        $("assumptionsList").innerHTML = allNotes.map((line) => "<li>" + esc(line) + "</li>").join("");
+      }
+
+      async function loadDashboard(targetMode) {
+        if (state.loading) return;
+        state.loading = true;
+        const buttons = document.querySelectorAll(".seg-btn, #marketApplyBtn");
+        buttons.forEach((b) => { b.disabled = true; });
+        $("statusLine").textContent = targetMode === "market" ? "実価格・指数データを取得中…" : "読み込み中…";
+
+        try {
+          const params = new URLSearchParams({ mode: targetMode });
+          if (targetMode === "market") {
+            state.tickers = $("marketTickersInput").value.trim() || state.tickers;
+            params.set("tickers", state.tickers);
+          }
+          const resp = await fetch("/api/dashboard?" + params.toString());
+          const body = await resp.json();
+          if (!resp.ok) {
+            throw new Error(body.message || body.error || "取得に失敗しました");
+          }
+          $("statusLine").textContent = "";
+          renderDashboard(body);
+        } catch (err) {
+          $("statusLine").textContent = "";
+          $("errorMessage").textContent = err.message || String(err);
+          $("errorBanner").hidden = false;
+        } finally {
+          state.loading = false;
+          buttons.forEach((b) => { b.disabled = false; });
+        }
+      }
+
+      $("modeDemoBtn").addEventListener("click", () => loadDashboard("demo"));
+      $("modeMarketBtn").addEventListener("click", () => {
+        setModeUi("market", !$("modeLocalBtn").hidden);
+        loadDashboard("market");
+      });
+      $("modeLocalBtn").addEventListener("click", () => loadDashboard("local"));
+      $("fallbackDemoBtn").addEventListener("click", () => loadDashboard("demo"));
+      $("marketBar").addEventListener("submit", (e) => {
+        e.preventDefault();
+        loadDashboard("market");
+      });
+
+      window.__risklensReloadDashboard = loadDashboard;
+      loadDashboard("auto");
+    })();
+  </script>
+</body>
+</html>
