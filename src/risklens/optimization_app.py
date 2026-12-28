@@ -33,6 +33,7 @@ from risklens.fred import (
 )
 from risklens.frontier import frontier_json, point
 from risklens.prices import FX, PriceError, PriceSource, YahooSource, load_prices
+from risklens.stooq import FallbackPriceSource, StooqSource
 
 BASE = 1_000_000
 CURRENT = [0.4, 0.3, 0.2, 0.1]
@@ -42,6 +43,11 @@ MIN_TICKERS = 2
 MAX_TICKERS = 8
 CAP_BINDING_TOL = 1e-4
 _TICKER_RE = re.compile(r"^[A-Za-z0-9^][A-Za-z0-9._^-]{0,19}$")
+
+
+def default_market_source() -> PriceSource:
+    """Default market source: DailyCache wrapping YahooSource with StooqSource fallback."""
+    return DailyCache(FallbackPriceSource(YahooSource(), StooqSource()))
 
 
 def parse_cap(raw_cap: str | float | int | None, n_assets: int) -> float | None:
@@ -252,7 +258,7 @@ def report(
         ordered_tickers = parse_tickers(tickers)
         validated_cap = parse_cap(cap, len(ordered_tickers))
         has_us = any(infer_asset_class(t) == AssetClass.US_EQUITY for t in ordered_tickers)
-        price_source = source if source is not None else DailyCache(YahooSource())
+        price_source = source if source is not None else default_market_source()
         req_start, req_end = (start, end) if (start and end) else market_period(days)
         prices, fx = load_prices(price_source, ordered_tickers, req_start, req_end, include_fx=has_us)
         base_weights = [1.0 / len(ordered_tickers)] * len(ordered_tickers)
@@ -369,7 +375,7 @@ def report(
 
 
 class Optimization(Charts):
-    source: PriceSource = DailyCache(YahooSource())
+    source: PriceSource = default_market_source()
     rf_fetcher = None
 
     def route(self, path, query):
