@@ -1,20 +1,86 @@
-"""Offline synthetic allocation lab. Start with python -m risklens.optimization_app."""
+"""Synthetic demo and real-market JPY allocation lab (loopback only).
+
+Start with: PYTHONPATH=src python -m risklens.optimization_app
+Open http://127.0.0.1:8765/
+"""
+from __future__ import annotations
+
 import json
+import re
+from datetime import datetime, timedelta, timezone
+from typing import Sequence
 
 import numpy as np
+import pandas as pd
 
-from risklens import (AssetClass, HoldingInput, build_jpy_return_panel,
-                      compute_historical_var_es, compute_risk_contribution,
-                      generate_demo_price_history)
+from risklens import (
+    AssetClass,
+    HoldingInput,
+    build_jpy_return_panel,
+    compute_historical_var_es,
+    compute_risk_contribution,
+    generate_demo_price_history,
+)
 from risklens.allocation import allocations, moments
 from risklens.chart_server import Charts, WEB, serve
+from risklens.daily_charts import DailyCache
 from risklens.frontier import frontier_json, point
+from risklens.prices import FX, PriceError, PriceSource, YahooSource, load_prices
 
 BASE = 1_000_000
-CURRENT = [.4, .3, .2, .1]
+CURRENT = [0.4, 0.3, 0.2, 0.1]
+DEFAULT_MARKET_TICKERS = ("AAPL", "MSFT", "7203.T", "6758.T")
+DEMO_ASSET_LABELS = ("米A", "米B", "日A", "日B")
+MIN_TICKERS = 2
+MAX_TICKERS = 8
+_TICKER_RE = re.compile(r"^[A-Za-z0-9^][A-Za-z0-9._^-]{0,19}$")
 
 
-def sample(days, weights=CURRENT):
+def parse_tickers(raw: str | Sequence[str] | None) -> tuple[str, ...]:
+    """Parse and validate 2..8 unique equity tickers (never accepting FX or empty tokens)."""
+    if raw is None:
+        return DEFAULT_MARKET_TICKERS
+    if isinstance(raw, str):
+        tokens = [tok.strip().upper() for tok in re.split(r"[,\s、]+", raw.strip()) if tok.strip()]
+    else:
+        tokens = [str(tok).strip().upper() for tok in raw if str(tok).strip()]
+
+    if len(tokens) < MIN_TICKERS or len(tokens) > MAX_TICKERS:
+        raise ValueError(
+            f"ティッカーは {MIN_TICKERS}〜{MAX_TICKERS} 銘柄で指定してください（現在 {len(tokens)} 件）。"
+        )
+    if len(set(tokens)) != len(tokens):
+        raise ValueError("重複したティッカーが指定されています。異なる銘柄を入力してください。")
+    for tok in tokens:
+        if tok == FX or tok == "JPY=X":
+            raise ValueError(f"為替シンボル {tok} は自動取得されるため銘柄欄に含めないでください。")
+        if not _TICKER_RE.match(tok):
+            raise ValueError(f"不正なティッカー形式です: {tok!r}")
+    return tuple(tokens)
+
+
+def infer_asset_class(ticker: str) -> AssetClass:
+    """Classify `.T` / JP indices / `DEMO-JP-*` as JPY equity, others as USD equity."""
+    upper = ticker.upper()
+    if upper.startswith("DEMO-JP") or upper.endswith(".T") or upper in ("^N225", "^TOPX", "N225"):
+        return AssetClass.JP_EQUITY
+    return AssetClass.US_EQUITY
+
+
+def market_period(days: int, *, end_date: str | None = None) -> tuple[str, str]:
+    """Compute an ISO date range `[start, end)` wide enough for `days + 1` common sessions."""
+    if end_date is None:
+        # Exclude the current New York session even after Tokyo has closed.
+        end_d = datetime.now(timezone(timedelta(hours=-5))).date()
+    else:
+        end_d = datetime.fromisoformat(end_date).date()
+    lookback_calendar_days = max(460, int(days * 2.3) + 120)
+    start_d = end_d - timedelta(days=lookback_calendar_days)
+    return start_d.isoformat(), end_d.isoformat()
+
+
+def sample(days: int, weights: Sequence[float] = CURRENT):
+    """Build synthetic demo JPY return panel (backward-compatible entry point)."""
     if days not in (125, 250, 500):
         raise ValueError("期間は125・250・500日から選択してください")
     prices, fx = generate_demo_price_history(raw_business_days=511, seed=20261227)
@@ -24,37 +90,181 @@ def sample(days, weights=CURRENT):
         us = sym.startswith("DEMO-US")
         kind = AssetClass.US_EQUITY if us else AssetClass.JP_EQUITY
         holdings.append(HoldingInput(sym, sym, kind, BASE * weight / (spot if us else 1)))
-    panel = build_jpy_return_panel(holdings, prices, usdjpy_spot=spot, usdjpy_history=fx,
-                                   window_days=days, is_synthetic_history=True)
+    panel = build_jpy_return_panel(
+        holdings,
+        prices,
+        usdjpy_spot=spot,
+        usdjpy_history=fx,
+        window_days=days,
+        is_synthetic_history=True,
+    )
     return panel, holdings
 
 
-def report(days):
-    panel, _ = sample(days)
+def _panel_from_loaded_prices(
+    prices: dict[str, pd.Series],
+    fx: pd.Series | None,
+    tickers: Sequence[str],
+    days: int,
+    weights: Sequence[float],
+    *,
+    is_synthetic: bool,
+    source_label: str,
+):
+    series_list = [prices[t] for t in tickers]
+    if fx is not None:
+        series_list.append(fx)
+    common = pd.concat(series_list, axis=1, sort=True).dropna()
+    required_price_days = days + 1
+    if len(common) < required_price_days:
+        raise PriceError(
+            f"共通営業日の終値が不足しています（必要 {required_price_days} 日に対し {len(common)} 日。"
+            "欠損日の0埋めは行いません。期間を短くするか銘柄を見直してください）。"
+        )
+    spot = float(common.iloc[-1, -1]) if fx is not None else None
+    holdings = []
+    for sym, weight in zip(tickers, weights):
+        kind = infer_asset_class(sym)
+        if kind == AssetClass.US_EQUITY:
+            if spot is None or spot <= 0:
+                raise PriceError("USD/JPY 終値が取得できないため米国株を円換算できません（0埋め禁止）。")
+            native_val = BASE * float(weight) / spot
+        else:
+            native_val = BASE * float(weight)
+        holdings.append(HoldingInput(sym, sym, kind, native_val))
+
+    panel = build_jpy_return_panel(
+        holdings,
+        {t: prices[t] for t in tickers},
+        usdjpy_spot=spot,
+        usdjpy_history=fx,
+        window_days=days,
+        is_synthetic_history=is_synthetic,
+        history_source_label=source_label,
+    )
+    return panel, holdings, spot
+
+
+def report(
+    days: int,
+    *,
+    mode: str = "demo",
+    tickers: str | Sequence[str] | None = None,
+    source: PriceSource | None = None,
+    start: str | None = None,
+    end: str | None = None,
+) -> dict:
+    """Compute historical JPY efficient frontier, allocations, VaR/ES, and risk contributions."""
+    if days not in (125, 250, 500):
+        raise ValueError("期間は125・250・500日から選択してください")
+    if mode not in ("demo", "market"):
+        raise ValueError(f"mode は 'demo' または 'market' を指定してください: {mode!r}")
+
+    if mode == "demo":
+        prices, fx = generate_demo_price_history(raw_business_days=511, seed=20261227)
+        ordered_tickers = tuple(prices.keys())
+        base_weights: Sequence[float] = CURRENT
+        is_synthetic = True
+        source_label = "合成デモ履歴（seed=20261227・実保有なし）"
+        mode_label = "合成デモ"
+        asset_labels = list(DEMO_ASSET_LABELS)
+        include_current = True
+    else:
+        ordered_tickers = parse_tickers(tickers)
+        has_us = any(infer_asset_class(t) == AssetClass.US_EQUITY for t in ordered_tickers)
+        price_source = source if source is not None else DailyCache(YahooSource())
+        req_start, req_end = (start, end) if (start and end) else market_period(days)
+        prices, fx = load_prices(price_source, ordered_tickers, req_start, req_end, include_fx=has_us)
+        base_weights = [1.0 / len(ordered_tickers)] * len(ordered_tickers)
+        is_synthetic = False
+        source_label = f"実価格（{type(price_source).__name__}・共通営業日アライン・0埋めなし）"
+        mode_label = "実価格"
+        asset_labels = list(ordered_tickers)
+        include_current = False
+
+    panel, _, spot = _panel_from_loaded_prices(
+        prices,
+        fx,
+        ordered_tickers,
+        days,
+        base_weights,
+        is_synthetic=is_synthetic,
+        source_label=source_label,
+    )
     returns = panel.returns_df
     mu, cov = moments(returns)
-    out = json.loads(frontier_json(returns, CURRENT))
-    out.update(start=panel.start_date, end=panel.end_date)
+    out = json.loads(frontier_json(returns, base_weights))
+    out.update(
+        mode=mode,
+        mode_label=mode_label,
+        days=days,
+        start=panel.start_date,
+        end=panel.end_date,
+        n_observations=panel.n_observations,
+        dropped_missing_days=panel.dropped_missing_days,
+        asset_labels=asset_labels,
+        include_current=include_current,
+        source_label=source_label,
+        usdjpy_spot=spot,
+        assumptions={
+            "estimation_days": days,
+            "annualization_factor": 252,
+            "risk_free_rate": 0.0,
+            "constraints": "空売りなし・合計100%（上限キャップなし）",
+            "base_jpy": BASE,
+            "fx_hedged": False,
+            "currency_rule": "末尾 .T を日本株（円建て）、それ以外を米国株（USDJPY=X で円換算）として評価",
+        },
+    )
+
     plans = allocations(returns)
-    plans.update(equal=np.array(out["equal"]["weights"]), current=np.array(CURRENT))
+    plans["equal"] = np.array(out["equal"]["weights"])
+    if include_current:
+        plans["current"] = np.array(CURRENT)
+
     for key, weights in plans.items():
-        p, holdings = sample(days, weights)
-        risk = compute_historical_var_es(p.portfolio_loss_jpy, base_value_jpy=BASE,
-                                         confidence_level=.95)
+        p, holdings, _ = _panel_from_loaded_prices(
+            prices,
+            fx,
+            ordered_tickers,
+            days,
+            weights,
+            is_synthetic=is_synthetic,
+            source_label=source_label,
+        )
+        risk = compute_historical_var_es(
+            p.portfolio_loss_jpy,
+            base_value_jpy=BASE,
+            confidence_level=0.95,
+        )
         shares = compute_risk_contribution(p, holdings).holdings
         by_symbol = {item.symbol: item.risk_contribution_share for item in shares}
-        out[key] = dict(point(mu, cov, weights), var=round(risk.var_jpy), es=round(risk.es_jpy),
-                        contributions=[by_symbol[s] for s in returns.columns])
+        out[key] = dict(
+            point(mu, cov, weights),
+            var=round(risk.var_jpy),
+            es=round(risk.es_jpy),
+            contributions=[by_symbol[s] for s in returns.columns],
+        )
     return out
 
 
 class Optimization(Charts):
+    source: PriceSource = DailyCache(YahooSource())
+
     def route(self, path, query):
         if path == "/":
             return "text/html", (WEB / "optimization.html").read_text(encoding="utf8")
         if path == "/analysis":
-            return "application/json", json.dumps(report(int(query.get("days", [250])[0])),
-                                                  allow_nan=False)
+            days = int(query.get("days", ["250"])[0])
+            mode = query.get("mode", ["demo"])[0]
+            tickers_raw = query.get("tickers", [""])[0] or None
+            payload = report(
+                days,
+                mode=mode,
+                tickers=tickers_raw,
+                source=self.source if mode == "market" else None,
+            )
+            return "application/json", json.dumps(payload, allow_nan=False)
         raise ValueError("Unknown route")
 
 
