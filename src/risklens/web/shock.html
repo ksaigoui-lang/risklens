@@ -1194,7 +1194,10 @@
       <div class="editor-actions" id="localEditorActions" style="display: none;">
         <button type="button" id="addHoldingBtn" class="btn btn-outline">＋ 銘柄を追加</button>
         <button type="button" id="applyHoldingsBtn" class="btn btn-primary">入力内容で試算を更新</button>
+        <button type="button" id="saveLocalHoldingsBtn" class="btn btn-outline" style="display: none;">ローカルファイルに保存</button>
+        <button type="button" id="deleteLocalHoldingsBtn" class="btn btn-outline" style="display: none;">保存済み保有を削除</button>
       </div>
+      <div id="localStoreNotice" style="display:none; margin-top:8px; font-size:0.8rem; color:var(--muted);" aria-live="polite"></div>
     </section>
 
     <!-- STAGE 2 SECTION: Historical Risk Estimates (Visually Distinct Blue Tone) -->
@@ -2725,9 +2728,78 @@
             compound_stress: data.compound_stress,
           });
           renderResult(initialPayloadWithCompound, data.historical_risk, data.backtest);
+          await initLocalHoldingsStoreUi();
         } catch (err) {
           showError("初期データの読み込みに失敗しました：" + String(err));
         }
+      }
+
+      async function initLocalHoldingsStoreUi() {
+        const saveBtn = document.getElementById("saveLocalHoldingsBtn");
+        const delBtn = document.getElementById("deleteLocalHoldingsBtn");
+        const noteEl = document.getElementById("localStoreNotice");
+        if (!saveBtn || !delBtn || !noteEl) return;
+        try {
+          const r = await fetch("/api/holdings");
+          if (!r.ok) return;
+          const info = await r.json();
+          saveBtn.style.display = "inline-flex";
+          delBtn.style.display = "inline-flex";
+          delBtn.disabled = !info.has_saved_holdings;
+          noteEl.style.display = "block";
+          noteEl.textContent = "保存先：" + (info.store_path_display || "local_data/holdings.local.json") + "（.gitignore 対象・再起動時自動復元）";
+        } catch (_err) {
+          return;
+        }
+
+        saveBtn.addEventListener("click", async () => {
+          if (state.dataMode !== "local") return;
+          const normalized = state.holdings.map((h, i) => ({
+            symbol: (h.name || h.symbol || ("LOCAL-" + (i + 1))).trim().toUpperCase(),
+            name: (h.name || h.symbol || ("LOCAL-" + (i + 1))).trim(),
+            asset_class: h.asset_class,
+            market_value_native: parseOptionalNumber(h.market_value_native),
+          }));
+          try {
+            const resp = await fetch("/api/holdings", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                usdjpy: parseOptionalNumber(el.usdjpyInput.value),
+                valuation_as_of: el.asOfInput.value,
+                holdings: normalized,
+              }),
+            });
+            const body = await resp.json();
+            if (!resp.ok) {
+              showError(body.message || "ローカル保存に失敗しました。");
+              return;
+            }
+            delBtn.disabled = false;
+            noteEl.textContent = "保存完了：" + (body.store_path_display || "local_data/holdings.local.json") + "（" + body.holdings.length + "銘柄・再起動時も復元）";
+            clearError();
+            requestCalculation();
+          } catch (err) {
+            showError("ローカル保存通信エラー：" + String(err));
+          }
+        });
+
+        delBtn.addEventListener("click", async () => {
+          try {
+            const resp = await fetch("/api/holdings", { method: "DELETE" });
+            const body = await resp.json();
+            if (!resp.ok) {
+              showError(body.message || "保存済み保有の削除に失敗しました。");
+              return;
+            }
+            delBtn.disabled = true;
+            state.localHoldings = [];
+            noteEl.textContent = "保存済み保有ファイルを削除しました（合成デモへ切替）。";
+            switchToDemoMode();
+          } catch (err) {
+            showError("削除通信エラー：" + String(err));
+          }
+        });
       }
 
       init();

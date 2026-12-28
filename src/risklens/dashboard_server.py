@@ -11,6 +11,7 @@ Design constraints:
 from __future__ import annotations
 
 import json
+import threading
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -27,6 +28,14 @@ from risklens.compound_stress import (
     calculate_compound_stress,
     compound_result_to_dict,
     parse_compound_stress_subrequest,
+)
+from risklens.holdings_store import (
+    DEFAULT_HOLDINGS_STORE_PATH,
+    bundle_to_saved_holdings_dict,
+    delete_saved_holdings,
+    ensure_gitignored_store_path,
+    load_saved_holdings_bundle,
+    save_local_holdings,
 )
 from risklens.jpy_returns import resolve_synthetic_history_for_holdings
 from risklens.local_loader import LocalPortfolioBundle
@@ -607,7 +616,23 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
 
     @property
     def _local_bundle(self) -> Optional[LocalPortfolioBundle]:
+        lock = getattr(self.server, "state_lock", None)
+        if lock is not None:
+            with lock:
+                return getattr(self.server, "local_bundle", None)
         return getattr(self.server, "local_bundle", None)
+
+    def _set_local_bundle(self, bundle: Optional[LocalPortfolioBundle]) -> None:
+        lock = getattr(self.server, "state_lock", None)
+        if lock is not None:
+            with lock:
+                self.server.local_bundle = bundle  # type: ignore[attr-defined]
+        else:
+            self.server.local_bundle = bundle  # type: ignore[attr-defined]
+
+    @property
+    def _holdings_store_path(self) -> Optional[Path]:
+        return getattr(self.server, "holdings_store_path", None)
 
     @property
     def _market_source(self) -> PriceSource:
@@ -756,6 +781,16 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, build_initial_payload(self._local_bundle))
                 return
 
+            if path == "/api/holdings":
+                self._send_json(
+                    HTTPStatus.OK,
+                    bundle_to_saved_holdings_dict(
+                        self._local_bundle,
+                        self._holdings_store_path,
+                    ),
+                )
+                return
+
             if path == "/history":
                 ticker = query.get("ticker", [""])[0]
                 if ticker == "DEMO":
@@ -829,6 +864,32 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
             return
 
         path = urlsplit(self.path).path
+        if path == "/api/holdings":
+            store_path = self._holdings_store_path
+            if store_path is None:
+                self._send_json(
+                    HTTPStatus.BAD_REQUEST,
+                    {"error_code": "store_disabled", "message": "ローカル保存ストアが無効化されています。"},
+                )
+                return
+            payload = self._read_json_body()
+            if payload is None:
+                return
+            try:
+                bundle = save_local_holdings(payload, store_path)
+                self._set_local_bundle(bundle)
+                dash = build_dashboard_payload(mode="local", local_bundle=bundle)
+            except (ShockCalculationError, ValueError) as exc:
+                self._send_json(
+                    HTTPStatus.BAD_REQUEST,
+                    {"error_code": getattr(exc, "error_code", "invalid_holding"), "message": str(exc)},
+                )
+                return
+            resp_body = bundle_to_saved_holdings_dict(bundle, store_path)
+            resp_body["dashboard"] = dash
+            self._send_json(HTTPStatus.OK, resp_body)
+            return
+
         if path not in ("/api/calculate", "/api/report.md"):
             self._send_json(
                 HTTPStatus.NOT_FOUND,
@@ -896,6 +957,44 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
         shock_dict["backtest"] = bt_dict
         self._send_json(HTTPStatus.OK, shock_dict)
 
+    def do_DELETE(self) -> None:  # noqa: N802
+        if not self._is_allowed_host_header():
+            self._send_json(
+                HTTPStatus.FORBIDDEN,
+                {"error_code": "forbidden_host", "message": "ループバック以外の Host ヘッダは拒否されました。"},
+            )
+            return
+
+        path = urlsplit(self.path).path
+        if path != "/api/holdings":
+            self._send_json(
+                HTTPStatus.NOT_FOUND,
+                {"error_code": "not_found", "message": f"未定義のパスです: {path}"},
+            )
+            return
+
+        store_path = self._holdings_store_path
+        if store_path is None:
+            self._send_json(
+                HTTPStatus.BAD_REQUEST,
+                {"error_code": "store_disabled", "message": "ローカル保存ストアが無効化されています。"},
+            )
+            return
+
+        try:
+            deleted = delete_saved_holdings(store_path)
+        except (ShockCalculationError, ValueError) as exc:
+            self._send_json(
+                HTTPStatus.BAD_REQUEST,
+                {"error_code": getattr(exc, "error_code", "delete_error"), "message": str(exc)},
+            )
+            return
+
+        self._set_local_bundle(None)
+        body = bundle_to_saved_holdings_dict(None, store_path)
+        body["deleted"] = deleted
+        self._send_json(HTTPStatus.OK, body)
+
 
 def create_dashboard_server(
     host: str = "127.0.0.1",
@@ -904,14 +1003,26 @@ def create_dashboard_server(
     local_bundle: Optional[LocalPortfolioBundle] = None,
     market_source: Optional[PriceSource] = None,
     rf_fetcher: Any = None,
+    holdings_store_path: Optional[str | Path] = DEFAULT_HOLDINGS_STORE_PATH,
 ) -> ThreadingHTTPServer:
     """Create a loopback-only unified Dashboard ThreadingHTTPServer; refuses external bindings."""
     if host not in ALLOWED_LOOPBACK_HOSTS:
         raise ValueError(
             f"外部公開を防ぐため、ループバックアドレス（127.0.0.1 / localhost）のみ許可しています: {host!r}"
         )
+
+    resolved_store_path: Optional[Path] = None
+    if holdings_store_path is not None:
+        resolved_store_path = ensure_gitignored_store_path(holdings_store_path)
+
+    effective_bundle = local_bundle
+    if effective_bundle is None and resolved_store_path is not None:
+        effective_bundle = load_saved_holdings_bundle(resolved_store_path)
+
     server = ThreadingHTTPServer((host, port), DashboardRequestHandler)
-    server.local_bundle = local_bundle  # type: ignore[attr-defined]
+    server.state_lock = threading.Lock()  # type: ignore[attr-defined]
+    server.local_bundle = effective_bundle  # type: ignore[attr-defined]
+    server.holdings_store_path = resolved_store_path  # type: ignore[attr-defined]
     server.market_source = market_source  # type: ignore[attr-defined]
     server.rf_fetcher = rf_fetcher  # type: ignore[attr-defined]
     return server

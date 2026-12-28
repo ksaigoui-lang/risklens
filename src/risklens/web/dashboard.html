@@ -393,6 +393,149 @@
     .span-7 { grid-column: span 7; }
     .span-5 { grid-column: span 5; }
     .span-6 { grid-column: span 6; }
+    .span-12 { grid-column: span 12; }
+
+    /* Local Holdings Persistence Card (Card 7) */
+    .holdings-form-head {
+      display: grid;
+      grid-template-columns: 1.1fr 1.1fr 1.1fr 44px;
+      gap: 10px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+      padding: 0 2px;
+    }
+
+    .holdings-row {
+      display: grid;
+      grid-template-columns: 1.1fr 1.1fr 1.1fr 44px;
+      gap: 10px;
+      margin-bottom: 8px;
+      align-items: center;
+    }
+
+    .holdings-row input,
+    .holdings-row select,
+    .holdings-fx-input {
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 11px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      font: inherit;
+      font-size: 0.88rem;
+      color: var(--text);
+      background: var(--bg);
+    }
+
+    .holdings-row input[type="number"],
+    .holdings-fx-input {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .holdings-row input:focus,
+    .holdings-row select:focus,
+    .holdings-fx-input:focus {
+      outline: 2px solid var(--accent-border);
+      border-color: var(--accent);
+      background: var(--surface);
+    }
+
+    .btn-icon-remove {
+      appearance: none;
+      width: 44px;
+      height: 44px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 1rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-icon-remove:hover {
+      border-color: var(--loss);
+      color: var(--loss);
+      background: var(--error-bg);
+    }
+
+    .holdings-meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .holdings-fx-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 160px;
+    }
+
+    .holdings-fx-field label {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .holdings-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn-danger-outline {
+      appearance: none;
+      border: 1px solid #f3c2c7;
+      background: var(--surface);
+      color: var(--loss);
+      font: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 0 14px;
+      min-height: 44px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-danger-outline:hover {
+      background: var(--error-bg);
+      border-color: var(--loss);
+    }
+
+    .btn-danger-outline:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .holdings-msg {
+      font-size: 0.82rem;
+      margin-top: 8px;
+      min-height: 18px;
+      color: var(--muted);
+    }
+
+    .holdings-msg.is-error {
+      color: var(--error-ink);
+      font-weight: 600;
+    }
+
+    .holdings-msg.is-ok {
+      color: var(--accent-ink);
+      font-weight: 600;
+    }
 
     .card-top {
       display: flex;
@@ -723,13 +866,38 @@
 
     /* Responsive <= 960px */
     @media (max-width: 960px) {
-      .span-7, .span-5, .span-6 {
+      .span-7, .span-5, .span-6, .span-12 {
         grid-column: span 12;
       }
     }
 
     /* Mobile 390px strict no-overflow & 44px tap targets */
     @media (max-width: 600px) {
+      .holdings-form-head {
+        display: none;
+      }
+
+      .holdings-row {
+        grid-template-columns: 1fr;
+        padding: 10px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+      }
+
+      .holdings-row .btn-icon-remove {
+        width: 100%;
+      }
+
+      .holdings-meta-bar,
+      .holdings-actions {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .holdings-actions button {
+        width: 100%;
+      }
       .rl-page {
         padding: 16px 14px 40px;
       }
@@ -985,6 +1153,40 @@
           <a class="detail-link" href="/compare">銘柄比較・相関 →</a>
         </div>
       </section>
+
+      <!-- Card 7: Local Holdings Persistence (gitignored local file) -->
+      <section id="cardLocalHoldings" class="card card-fact span-12" aria-label="ローカル保有の入力・保存">
+        <div>
+          <div class="card-top">
+            <h2 class="card-label">保有入力のローカル保存（再起動時に自動復元）</h2>
+            <span class="tag tag-fact" id="savedHoldingsBadge">ローカル保存なし</span>
+          </div>
+          <div class="holdings-form-head" aria-hidden="true">
+            <span>ティッカー（例: AAPL / 7203.T / JPY-CASH）</span>
+            <span>資産区分・通貨</span>
+            <span style="text-align:right;">評価額（現地通貨）</span>
+            <span></span>
+          </div>
+          <div id="localHoldingsRows"></div>
+
+          <div class="holdings-meta-bar">
+            <div class="holdings-fx-field">
+              <label for="localUsdjpyInput">基準 USD/JPY レート（米国株あり時は必須）</label>
+              <input id="localUsdjpyInput" class="holdings-fx-input" type="number" step="0.01" min="10" max="1000" value="150.00" />
+            </div>
+            <div class="holdings-actions">
+              <button type="button" id="addLocalRowBtn" class="btn-outline">＋ 銘柄を追加</button>
+              <button type="button" id="saveHoldingsBtn" class="btn-primary">ローカル保存して反映</button>
+              <button type="button" id="deleteHoldingsBtn" class="btn-danger-outline" disabled>保存済み保有を削除</button>
+            </div>
+          </div>
+          <div id="holdingsStoreMsg" class="holdings-msg" aria-live="polite"></div>
+        </div>
+        <div class="card-foot">
+          <span id="storePathNote">保存先：local_data/holdings.local.json（.gitignore 対象・リポジトリ非追跡）</span>
+          <a class="detail-link" href="/shock">ショック画面で詳細編集 →</a>
+        </div>
+      </section>
     </main>
 
     <details class="assumptions-strip" id="assumptionsDetails">
@@ -1002,6 +1204,10 @@
         mode: "auto",
         tickers: "AAPL, MSFT, 7203.T, 6758.T",
         loading: false,
+        savedRows: [
+          { symbol: "", asset_class: "us_equity", market_value_native: "" },
+        ],
+        hasSavedHoldings: false,
       };
 
       const $ = (id) => document.getElementById(id);
@@ -1245,7 +1451,155 @@
         loadDashboard("market");
       });
 
+      function setStoreMsg(text, kind) {
+        const node = $("holdingsStoreMsg");
+        node.textContent = text || "";
+        node.className = "holdings-msg" + (kind ? " is-" + kind : "");
+      }
+
+      function renderLocalHoldingsRows() {
+        const container = $("localHoldingsRows");
+        if (!state.savedRows.length) {
+          state.savedRows = [{ symbol: "", asset_class: "us_equity", market_value_native: "" }];
+        }
+        container.innerHTML = state.savedRows.map((row, idx) => {
+          const unitPlaceholder = row.asset_class === "us_equity" ? "例: 3000 (USD)" : "例: 300000 (円)";
+          return (
+            '<div class="holdings-row">' +
+              '<input type="text" data-h-idx="' + idx + '" data-h-field="symbol" value="' + esc(row.symbol || "") + '" placeholder="例: AAPL / 7203.T" aria-label="ティッカー ' + (idx + 1) + '" />' +
+              '<select data-h-idx="' + idx + '" data-h-field="asset_class" aria-label="資産区分 ' + (idx + 1) + '">' +
+                '<option value="us_equity"' + (row.asset_class === "us_equity" ? " selected" : "") + ">米国株（USD）</option>" +
+                '<option value="jp_equity"' + (row.asset_class === "jp_equity" ? " selected" : "") + ">国内株（円）</option>" +
+                '<option value="jpy_cash"' + (row.asset_class === "jpy_cash" ? " selected" : "") + ">円現金（円）</option>" +
+              "</select>" +
+              '<input type="number" step="any" min="0" data-h-idx="' + idx + '" data-h-field="market_value_native" value="' + esc(row.market_value_native === null || row.market_value_native === undefined ? "" : row.market_value_native) + '" placeholder="' + unitPlaceholder + '" aria-label="評価額 ' + (idx + 1) + '" />' +
+              '<button type="button" class="btn-icon-remove" data-h-remove="' + idx + '" aria-label="行 ' + (idx + 1) + ' を削除">×</button>' +
+            "</div>"
+          );
+        }).join("");
+      }
+
+      async function loadSavedHoldingsMeta() {
+        try {
+          const resp = await fetch("/api/holdings");
+          if (!resp.ok) return;
+          const info = await resp.json();
+          state.hasSavedHoldings = Boolean(info.has_saved_holdings);
+          if (info.store_path_display) {
+            $("storePathNote").textContent = "保存先：" + info.store_path_display + "（.gitignore 対象・リポジトリ非追跡）";
+          }
+          $("deleteHoldingsBtn").disabled = !state.hasSavedHoldings;
+          $("savedHoldingsBadge").textContent = state.hasSavedHoldings
+            ? "ローカル保存済み（" + (info.holdings || []).length + " 銘柄）"
+            : "ローカル保存なし";
+          if (state.hasSavedHoldings && Array.isArray(info.holdings) && info.holdings.length > 0) {
+            state.savedRows = info.holdings.map((h) => ({
+              symbol: h.symbol,
+              asset_class: h.asset_class,
+              market_value_native: h.market_value_native,
+            }));
+            if (info.usdjpy !== null && info.usdjpy !== undefined) {
+              $("localUsdjpyInput").value = String(info.usdjpy);
+            }
+          } else {
+            state.savedRows = [{ symbol: "", asset_class: "us_equity", market_value_native: "" }];
+          }
+          renderLocalHoldingsRows();
+        } catch (_err) {
+          // Non-fatal
+        }
+      }
+
+      $("localHoldingsRows").addEventListener("input", (e) => {
+        const t = e.target;
+        const idx = t.getAttribute("data-h-idx");
+        const field = t.getAttribute("data-h-field");
+        if (idx === null || !field || !state.savedRows[Number(idx)]) return;
+        state.savedRows[Number(idx)][field] = t.value;
+      });
+
+      $("localHoldingsRows").addEventListener("change", (e) => {
+        const t = e.target;
+        const idx = t.getAttribute("data-h-idx");
+        const field = t.getAttribute("data-h-field");
+        if (idx === null || !field || !state.savedRows[Number(idx)]) return;
+        state.savedRows[Number(idx)][field] = t.value;
+        if (field === "asset_class") renderLocalHoldingsRows();
+      });
+
+      $("localHoldingsRows").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-h-remove]");
+        if (!btn) return;
+        const idx = Number(btn.getAttribute("data-h-remove"));
+        state.savedRows.splice(idx, 1);
+        renderLocalHoldingsRows();
+      });
+
+      $("addLocalRowBtn").addEventListener("click", () => {
+        state.savedRows.push({ symbol: "", asset_class: "jp_equity", market_value_native: "" });
+        renderLocalHoldingsRows();
+      });
+
+      $("saveHoldingsBtn").addEventListener("click", async () => {
+        setStoreMsg("ローカルファイルへ保存中…", "");
+        const rows = state.savedRows
+          .filter((r) => String(r.symbol || "").trim() !== "" || String(r.market_value_native || "").trim() !== "")
+          .map((r) => ({
+            symbol: String(r.symbol || "").trim().toUpperCase(),
+            asset_class: r.asset_class,
+            market_value_native: r.market_value_native,
+          }));
+        const fxRaw = $("localUsdjpyInput").value.trim();
+        try {
+          const resp = await fetch("/api/holdings", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              usdjpy: fxRaw === "" ? null : Number(fxRaw),
+              holdings: rows,
+            }),
+          });
+          const body = await resp.json();
+          if (!resp.ok) {
+            throw new Error(body.message || "保存に失敗しました");
+          }
+          state.hasSavedHoldings = true;
+          $("deleteHoldingsBtn").disabled = false;
+          $("savedHoldingsBadge").textContent = "ローカル保存済み（" + body.holdings.length + " 銘柄）";
+          setStoreMsg("ローカルファイルに保存し、実保有モードへ反映しました（再起動後も復元されます）。", "ok");
+          if (body.dashboard) {
+            renderDashboard(body.dashboard);
+          } else {
+            await loadDashboard("local");
+          }
+        } catch (err) {
+          setStoreMsg("保存エラー：" + (err.message || String(err)), "error");
+        }
+      });
+
+      $("deleteHoldingsBtn").addEventListener("click", async () => {
+        setStoreMsg("保存済み保有ファイルを削除中…", "");
+        try {
+          const resp = await fetch("/api/holdings", { method: "DELETE" });
+          const body = await resp.json();
+          if (!resp.ok) {
+            throw new Error(body.message || "削除に失敗しました");
+          }
+          state.hasSavedHoldings = false;
+          state.savedRows = [{ symbol: "", asset_class: "us_equity", market_value_native: "" }];
+          renderLocalHoldingsRows();
+          $("deleteHoldingsBtn").disabled = true;
+          $("savedHoldingsBadge").textContent = "ローカル保存なし";
+          setStoreMsg("保存済み保有ファイルを削除し、合成デモへ切り替えました。", "ok");
+          await loadDashboard("demo");
+        } catch (err) {
+          setStoreMsg("削除エラー：" + (err.message || String(err)), "error");
+        }
+      });
+
       window.__risklensReloadDashboard = loadDashboard;
+      renderLocalHoldingsRows();
+      loadSavedHoldingsMeta();
       loadDashboard("auto");
     })();
   </script>
