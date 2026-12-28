@@ -22,6 +22,7 @@ from risklens import (
     generate_demo_price_history,
 )
 from risklens.allocation import allocations, moments
+from risklens.capped import capped_allocations
 from risklens.chart_server import Charts, WEB, serve
 from risklens.daily_charts import DailyCache
 from risklens.frontier import frontier_json, point
@@ -33,7 +34,40 @@ DEFAULT_MARKET_TICKERS = ("AAPL", "MSFT", "7203.T", "6758.T")
 DEMO_ASSET_LABELS = ("米A", "米B", "日A", "日B")
 MIN_TICKERS = 2
 MAX_TICKERS = 8
+CAP_BINDING_TOL = 1e-4
 _TICKER_RE = re.compile(r"^[A-Za-z0-9^][A-Za-z0-9._^-]{0,19}$")
+
+
+def parse_cap(raw_cap: str | float | int | None, n_assets: int) -> float | None:
+    """Validate optional per-asset upper weight cap (decimal in [1/n, 1])."""
+    if raw_cap is None:
+        return None
+    if isinstance(raw_cap, str):
+        stripped = raw_cap.strip().lower()
+        if not stripped or stripped in ("none", "off", "null"):
+            return None
+        try:
+            cap_val = float(stripped)
+        except ValueError as exc:
+            raise ValueError(f"上限制約（cap）の数値が不正です: {raw_cap!r}") from exc
+    elif isinstance(raw_cap, bool):
+        raise ValueError("上限制約（cap）は数値で指定してください。")
+    else:
+        cap_val = float(raw_cap)
+
+    if not np.isfinite(cap_val):
+        raise ValueError("上限制約（cap）に無効な数値（NaN/無限大）は指定できません。")
+    min_feasible = 1.0 / float(n_assets)
+    if cap_val < min_feasible - 1e-12:
+        raise ValueError(
+            f"実行不可能な上限制約です：{n_assets} 銘柄で合計 100% を満たすには "
+            f"1 銘柄上限 {min_feasible * 100:.2f}% 以上が必要です（指定: {cap_val * 100:.2f}%）。"
+        )
+    if cap_val > 1.0 + 1e-12:
+        raise ValueError(
+            f"上限制約（cap）は 100%（1.0）以下で指定してください（指定: {cap_val * 100:.2f}%）。"
+        )
+    return min(1.0, max(min_feasible, cap_val))
 
 
 def parse_tickers(raw: str | Sequence[str] | None) -> tuple[str, ...]:
@@ -153,6 +187,7 @@ def report(
     source: PriceSource | None = None,
     start: str | None = None,
     end: str | None = None,
+    cap: str | float | int | None = None,
 ) -> dict:
     """Compute historical JPY efficient frontier, allocations, VaR/ES, and risk contributions."""
     if days not in (125, 250, 500):
@@ -163,6 +198,7 @@ def report(
     if mode == "demo":
         prices, fx = generate_demo_price_history(raw_business_days=511, seed=20261227)
         ordered_tickers = tuple(prices.keys())
+        validated_cap = parse_cap(cap, len(ordered_tickers))
         base_weights: Sequence[float] = CURRENT
         is_synthetic = True
         source_label = "合成デモ履歴（seed=20261227・実保有なし）"
@@ -171,6 +207,7 @@ def report(
         include_current = True
     else:
         ordered_tickers = parse_tickers(tickers)
+        validated_cap = parse_cap(cap, len(ordered_tickers))
         has_us = any(infer_asset_class(t) == AssetClass.US_EQUITY for t in ordered_tickers)
         price_source = source if source is not None else DailyCache(YahooSource())
         req_start, req_end = (start, end) if (start and end) else market_period(days)
@@ -193,7 +230,29 @@ def report(
     )
     returns = panel.returns_df
     mu, cov = moments(returns)
-    out = json.loads(frontier_json(returns, base_weights))
+    out = json.loads(frontier_json(returns, base_weights, cap=validated_cap))
+
+    if validated_cap is not None:
+        raw_capped = capped_allocations(returns, cap=validated_cap)
+        plans = {
+            "minimum": raw_capped["minimum"],
+            "sharpe": raw_capped["sharpe"],
+            "parity": raw_capped["risk_budget"],
+        }
+        constraint_desc = (
+            f"空売りなし・合計100%・1銘柄上限 {validated_cap * 100:.1f}%"
+            "（上限到達時はリスク寄与率が均等にならない）"
+        )
+        parity_label = "制約付きリスク予算"
+    else:
+        plans = allocations(returns)
+        constraint_desc = "空売りなし・合計100%（上限キャップなし）"
+        parity_label = "リスクパリティ"
+
+    plans["equal"] = np.array(out["equal"]["weights"])
+    if include_current:
+        plans["current"] = np.array(CURRENT)
+
     out.update(
         mode=mode,
         mode_label=mode_label,
@@ -206,22 +265,22 @@ def report(
         include_current=include_current,
         source_label=source_label,
         usdjpy_spot=spot,
+        cap=validated_cap,
+        cap_enabled=(validated_cap is not None),
+        parity_label=parity_label,
         assumptions={
             "estimation_days": days,
             "annualization_factor": 252,
             "risk_free_rate": 0.0,
-            "constraints": "空売りなし・合計100%（上限キャップなし）",
+            "cap": validated_cap,
+            "constraints": constraint_desc,
             "base_jpy": BASE,
             "fx_hedged": False,
             "currency_rule": "末尾 .T を日本株（円建て）、それ以外を米国株（USDJPY=X で円換算）として評価",
         },
     )
 
-    plans = allocations(returns)
-    plans["equal"] = np.array(out["equal"]["weights"])
-    if include_current:
-        plans["current"] = np.array(CURRENT)
-
+    constrained_keys = {"minimum", "sharpe", "parity"}
     for key, weights in plans.items():
         p, holdings, _ = _panel_from_loaded_prices(
             prices,
@@ -239,11 +298,19 @@ def report(
         )
         shares = compute_risk_contribution(p, holdings).holdings
         by_symbol = {item.symbol: item.risk_contribution_share for item in shares}
+        pt = point(mu, cov, weights)
+        if validated_cap is not None and key in constrained_keys:
+            cap_binding = [bool(w >= validated_cap - CAP_BINDING_TOL) for w in pt["weights"]]
+        else:
+            cap_binding = [False] * len(ordered_tickers)
+        binding_assets = [asset_labels[i] for i, is_hit in enumerate(cap_binding) if is_hit]
         out[key] = dict(
-            point(mu, cov, weights),
+            pt,
             var=round(risk.var_jpy),
             es=round(risk.es_jpy),
             contributions=[by_symbol[s] for s in returns.columns],
+            cap_binding=cap_binding,
+            binding_assets=binding_assets,
         )
     return out
 
@@ -258,11 +325,13 @@ class Optimization(Charts):
             days = int(query.get("days", ["250"])[0])
             mode = query.get("mode", ["demo"])[0]
             tickers_raw = query.get("tickers", [""])[0] or None
+            cap_raw = query.get("cap", [""])[0] or None
             payload = report(
                 days,
                 mode=mode,
                 tickers=tickers_raw,
                 source=self.source if mode == "market" else None,
+                cap=cap_raw,
             )
             return "application/json", json.dumps(payload, allow_nan=False)
         raise ValueError("Unknown route")

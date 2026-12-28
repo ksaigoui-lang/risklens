@@ -11,9 +11,12 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .mode-badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;margin-left:6px}
 .mode-demo{background:#fde68a;color:#78350f}
 .mode-market{background:#dbeafe;color:#1e3a8a}
+.cap-badge{display:inline-block;padding:1px 6px;border-radius:999px;font-size:11px;font-weight:700;background:#ffedd5;color:#9a3412;margin-left:4px;border:1px solid #fdba74}
+td.cap-hit{background:#fff7ed;font-weight:700;color:#9a3412}
 .controls{background:white;border-radius:14px;padding:12px 16px;margin:10px 0;justify-content:flex-start}
 .controls label{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600}
-#tickers{min-width:260px;flex:1}
+#tickers{min-width:250px;flex:1}
+#capPct{width:76px;text-align:right}
 .err-box{background:#fee2e2;border-left:4px solid #dc2626;color:#7f1d1d;padding:12px 16px;border-radius:12px;margin:10px 0;font-size:14px}
 section,aside{border-radius:14px;background:white;margin:12px 0;padding:16px}
 aside{background:#fff4d9;border-left:4px solid #e4ae48;font-size:14px}
@@ -26,7 +29,7 @@ th:first-child{text-align:left}i{display:inline-block;width:9px;height:9px;borde
 @media(max-width:550px){section{padding:12px 9px}table{font-size:12px}td,th{padding:8px 2px}canvas{height:240px}}
 </style>
 <header>
-  <div>RiskLens　/　配分比較 <span id="modeBadge" class="mode-badge mode-demo">合成デモ</span></div>
+  <div>RiskLens　/　配分比較 <span id="modeBadge" class="mode-badge mode-demo">合成デモ</span> <span id="capStatusBadge" class="cap-badge" hidden>上限 30%</span></div>
   <small>ローカル専用（過去データの可視化・推奨なし）</small>
 </header>
 <h1>仮想ポートフォリオの配分比較</h1>
@@ -44,6 +47,15 @@ th:first-child{text-align:left}i{display:inline-block;width:9px;height:9px;borde
       <option value="250" selected>250日</option>
       <option value="500">500日</option>
     </select>
+  </label>
+  <label>1銘柄上限
+    <select id="capMode">
+      <option value="off" selected>上限なし</option>
+      <option value="on">上限あり（キャップ）</option>
+    </select>
+  </label>
+  <label id="capPctWrap" hidden>上限
+    <input id="capPct" type="number" step="1" min="1" max="100" value="30" aria-label="1銘柄上限パーセント"> %
   </label>
   <label id="tickerWrap" hidden>銘柄（2〜8件・カンマ区切り）
     <input id="tickers" type="text" value="AAPL, MSFT, 7203.T, 6758.T" placeholder="例: AAPL, MSFT, 7203.T, 6758.T">
@@ -66,30 +78,36 @@ th:first-child{text-align:left}i{display:inline-block;width:9px;height:9px;borde
 <small>横軸　ボラティリティ（年率 %）</small><nav></nav>
 </section>
 <section><h2>配分比率（%）</h2><div class="table-wrap"><table id="weights"></table></div>
-<small id="weightsNote">米A・米B・日A・日B は合成銘柄。現在配分も仮想です。</small></section>
+<small id="weightsNote">米A・米B・日A・日B は合成銘柄。現在配分も仮想です。</small>
+<div id="bindingSummary" style="margin-top:6px;font-size:13px;color:#9a3412;" hidden></div>
+</section>
 <section><h2>日次損失額と年率指標</h2><div class="table-wrap"><table id="risk"></table></div>
 <small>仮想元本100万円、毎期固定比率、為替ヘッジなし。VaR・ES は95%ヒストリカル法（円）。短期ほど尾部の観測数が少なくなります。</small></section>
 <section><h2>分散へのリスク寄与率（%）</h2><div class="table-wrap"><table id="contributions"></table></div>
-<small>表示値は四捨五入のため合計が100%と異なる場合があります。</small></section>
+<small id="contribNote">表示値は四捨五入のため合計が100%と異なる場合があります。</small></section>
 </main>
 <script>
 const $=s=>document.querySelector(s);
-const ALL_PLANS=[
+const BASE_PLANS=[
  ['minimum','最小分散','#007568'],
  ['sharpe','最大シャープ','#bd4b21'],
  ['parity','リスクパリティ','#8152bb'],
  ['equal','等ウェイト','#216dc3'],
  ['current','現在（仮）','#885417']
 ];
-let data, activePlans=ALL_PLANS;
+let data, activePlans=BASE_PLANS;
 const pct=x=>(100*x).toFixed(1);
 const dot=c=>'<i style="background:'+c+'"></i>';
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
-function updateModeUi(){
+function updateControlsUi(){
  const isMarket=$('#mode').value==='market';
+ const isCap=$('#capMode').value==='on';
  $('#tickerWrap').hidden=!isMarket;
+ $('#capPctWrap').hidden=!isCap;
  $('#modeBadge').textContent=isMarket?'実価格（仮想試算）':'合成デモ';
  $('#modeBadge').className='mode-badge '+(isMarket?'mode-market':'mode-demo');
+ $('#capStatusBadge').hidden=!isCap;
+ if(isCap)$('#capStatusBadge').textContent='1銘柄上限 '+$('#capPct').value+'%';
 }
 function draw(){
  if($('main').hidden||!data)return;
@@ -117,27 +135,37 @@ function draw(){
  data.frontier.forEach(p=>mark(p,2.4,'#8da6b2'));
  activePlans.forEach(([k,,color])=>mark(data[k],5,color));
 }
-function table(id,head,values){
+function renderTable(id,head,rowBuilder){
  $(id).innerHTML='<thead><tr><th>配分案</th>'+head.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+
- activePlans.map(([k,label,color])=>'<tr><th>'+dot(color)+esc(label)+'</th>'+values(data[k]).map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody>';
+ activePlans.map(([k,label,color])=>'<tr><th>'+dot(color)+esc(label)+'</th>'+rowBuilder(k,data[k])+'</tr>').join('')+'</tbody>';
 }
 async function load(){
- updateModeUi();
+ updateControlsUi();
  const mode=$('#mode').value, days=$('#days').value, tickers=$('#tickers').value.trim();
- $('#mode').disabled=true;$('#days').disabled=true;$('#runBtn').disabled=true;
+ const capOn=$('#capMode').value==='on', capPctRaw=$('#capPct').value.trim();
+ $('#mode').disabled=true;$('#days').disabled=true;$('#capMode').disabled=true;$('#capPct').disabled=true;$('#runBtn').disabled=true;
  $('main').hidden=true;$('#errorBox').hidden=true;
  $('#status').textContent=(mode==='market'?'実価格を取得・計算中…':'合成デモを計算中…');
  try{
    const params=new URLSearchParams({days, mode});
    if(mode==='market')params.set('tickers', tickers);
+   if(capOn){
+     const capNum=Number(capPctRaw);
+     if(!capPctRaw||!Number.isFinite(capNum))throw Error('上限（%）に有効な数値を入力してください。');
+     params.set('cap', String(Number((capNum/100).toPrecision(12))));
+   }
    const resp=await fetch('/analysis?'+params.toString());
    data=await resp.json();
    if(!resp.ok||data.error)throw Error(data.error||'取得または計算に失敗しました');
-   activePlans=data.include_current?ALL_PLANS:ALL_PLANS.slice(0,4);
+   const plansCopy=BASE_PLANS.map(r=>[...r]);
+   plansCopy[2][1]=data.parity_label||'リスクパリティ';
+   activePlans=data.include_current?plansCopy:plansCopy.slice(0,4);
+
    const fxNote=data.usdjpy_spot?(' ／ 基準USD/JPY '+Number(data.usdjpy_spot).toFixed(2)+'円'):'';
+   const capNote=data.cap_enabled?(' ／ 上限制約 '+(data.cap*100).toFixed(1)+'%'):' ／ 上限なし';
    $('#status').textContent=
      data.mode_label+'期間　'+data.start+' 〜 '+data.end+
-     '（共通 '+data.n_observations+' 営業日・欠損除外 '+data.dropped_missing_days+' 日'+fxNote+'）';
+     '（共通 '+data.n_observations+' 営業日・欠損除外 '+data.dropped_missing_days+' 日'+fxNote+capNote+'）';
    const a=data.assumptions||{};
    $('#assumptionsText').textContent=
      'データ区分：'+data.mode_label+'（'+data.source_label+'）。'+
@@ -147,23 +175,49 @@ async function load(){
    $('#weightsNote').textContent=mode==='market'
      ?'入力した実価格ティッカー（仮想元本100万円・実保有ではない）の過去履歴に基づく比較です。'
      :'米A・米B・日A・日B は合成銘柄。現在配分も仮想です。';
+   $('#contribNote').textContent=data.cap_enabled
+     ?'1銘柄上限制約が効いている場合、制約付きリスク予算案でも分散寄与率は均等になりません。表示値は四捨五入のため合計が100%と異なる場合があります。'
+     :'表示値は四捨五入のため合計が100%と異なる場合があります。';
+
    $('nav').innerHTML=activePlans.map(([,label,color])=>'<span>'+dot(color)+esc(label)+'</span>').join('');
    const labels=data.asset_labels||data.assets;
-   for(const key of ['weights','contributions'])table('#'+key,labels,p=>p[key].map(pct));
-   table('#risk',['平均%','ボラ%','VaR','ES'],p=>[pct(p.return),pct(p.volatility),p.var.toLocaleString('ja'),p.es.toLocaleString('ja')]);
+
+   // Weights table with explicit binding-cap markers
+   renderTable('#weights', labels, (k, p)=>p.weights.map((w, idx)=>{
+     const hit=Boolean(p.cap_binding && p.cap_binding[idx]);
+     return '<td class="'+(hit?'cap-hit':'')+'">'+esc(pct(w))+(hit?'<span class="cap-badge">上限</span>':'')+'</td>';
+   }).join(''));
+
+   if(data.cap_enabled){
+     const lines=activePlans.filter(([k])=>['minimum','sharpe','parity'].includes(k)).map(([k,label])=>{
+       const hits=(data[k].binding_assets||[]);
+       return esc(label)+'：'+(hits.length?hits.map(esc).join('・')+' が上限到達':'上限到達銘柄なし');
+     });
+     $('#bindingSummary').innerHTML='<strong>上限制約が効いている銘柄（'+(data.cap*100).toFixed(1)+'%）：</strong>'+lines.join(' ／ ');
+     $('#bindingSummary').hidden=false;
+   }else{
+     $('#bindingSummary').hidden=true;
+   }
+
+   renderTable('#contributions', labels, (k, p)=>p.contributions.map(v=>'<td>'+esc(pct(v))+'</td>').join(''));
+   renderTable('#risk', ['平均%','ボラ%','VaR','ES'], (k, p)=>[
+     pct(p.return), pct(p.volatility), p.var.toLocaleString('ja'), p.es.toLocaleString('ja')
+   ].map(v=>'<td>'+esc(v)+'</td>').join(''));
    $('main').hidden=false;draw();
  }catch(e){
    $('#status').textContent='';
    $('#errorBox').textContent='取得・計算エラー（欠損値の0埋めは行いません）：'+e.message;
    $('#errorBox').hidden=false;
  }finally{
-   $('#mode').disabled=false;$('#days').disabled=false;$('#runBtn').disabled=false;
+   $('#mode').disabled=false;$('#days').disabled=false;$('#capMode').disabled=false;$('#capPct').disabled=false;$('#runBtn').disabled=false;
  }
 }
 window.onresize=draw;
 $('#mode').onchange=load;
 $('#days').onchange=load;
+$('#capMode').onchange=load;
 $('#runBtn').onclick=load;
 $('#tickers').addEventListener('keydown',e=>{if(e.key==='Enter')load()});
+$('#capPct').addEventListener('keydown',e=>{if(e.key==='Enter')load()});
 load();
 </script></html>
