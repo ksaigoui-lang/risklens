@@ -19,8 +19,15 @@ from urllib.parse import parse_qs, urlsplit
 
 import pandas as pd
 
+from risklens.chart_data import chart_json
+from risklens.chart_server import Demo as DemoChartSource, period as chart_period
 from risklens.comparison import compare
-from risklens.comparison_data import INDICES, demo_levels
+from risklens.comparison_data import INDICES, comparison_json, demo_levels, market_json
+from risklens.compound_stress import (
+    calculate_compound_stress,
+    compound_result_to_dict,
+    parse_compound_stress_subrequest,
+)
 from risklens.jpy_returns import resolve_synthetic_history_for_holdings
 from risklens.local_loader import LocalPortfolioBundle
 from risklens.optimization_app import (
@@ -30,10 +37,17 @@ from risklens.optimization_app import (
     infer_asset_class,
     market_period,
     parse_tickers,
+    report as optimization_report,
 )
+from risklens.portfolio_chart import portfolio_data
 from risklens.prices import PriceError, PriceSource, load_prices
-from risklens.report_export import compute_holding_portfolio_betas
+from risklens.report_export import (
+    compute_holding_portfolio_betas,
+    render_optimization_report_markdown,
+    render_risk_report_markdown,
+)
 from risklens.risk_metrics import compute_historical_risk_report, historical_risk_to_dict
+from risklens.rolling_comparison import RollingComparison
 from risklens.shock import (
     AssetClass,
     DataMode,
@@ -43,15 +57,76 @@ from risklens.shock import (
     ShockScenario,
     calculate_shock,
     get_demo_portfolio,
+    parse_calculation_request,
     result_to_dict,
+)
+from risklens.shock_server import (
+    _build_historical_and_backtest_dicts,
+    _parse_backtest_window,
+    build_initial_payload,
 )
 
 ALLOWED_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 WEB_DIR = Path(__file__).resolve().parent / "web"
 DASHBOARD_HTML_PATH = WEB_DIR / "dashboard.html"
+STATIC_ASSET_ALLOWLIST: dict[str, tuple[str, str]] = {
+    "/plot.js": ("plot.js", "text/javascript; charset=utf-8"),
+    "/shell.js": ("shell.js", "text/javascript; charset=utf-8"),
+}
 MAX_REQUEST_BYTES = 1_048_576
 DEFAULT_SHOCK_PRESET_ID = "us_down10_fx_down5"
 MARKET_WINDOW_DAYS = 250
+
+
+def _inject_unified_shell(html: str, nav_key: str) -> str:
+    """Attach the unified sidebar shell script and nav key to an HTML document."""
+    nav_meta = f'<meta name="rl-nav" content="{nav_key}">'
+    shell_tag = '<script src="/shell.js" defer></script>'
+    out = html
+    if "<head>" in out:
+        out = out.replace("<head>", f"<head>\n  {nav_meta}", 1)
+    elif "<meta charset=" in out:
+        out = out.replace("<meta charset=", f"{nav_meta}<meta charset=", 1)
+
+    if "<body " in out and "data-rl-nav=" not in out:
+        out = out.replace("<body ", f'<body data-rl-nav="{nav_key}" ', 1)
+    elif "<body>" in out:
+        out = out.replace("<body>", f'<body data-rl-nav="{nav_key}">', 1)
+
+    if "</body>" in out:
+        out = out.replace("</body>", f"  {shell_tag}\n</body>", 1)
+    elif "</html>" in out:
+        out = out.replace("</html>", f"{shell_tag}</html>", 1)
+    else:
+        out = out + shell_tag
+    return out
+
+
+def render_unified_page(page_key: str) -> str:
+    """Render one of the unified dashboard pages with sidebar navigation injected."""
+    if page_key == "dashboard":
+        html = (WEB_DIR / "dashboard.html").read_text(encoding="utf-8")
+        return _inject_unified_shell(html, "dashboard")
+    if page_key == "shock":
+        html = (WEB_DIR / "shock.html").read_text(encoding="utf-8")
+        return _inject_unified_shell(html, "shock")
+    if page_key == "charts":
+        html = (WEB_DIR / "charts.html").read_text(encoding="utf-8")
+        html = html.replace("<!--portfolio-->", '<a href="/portfolio">仮想ポートフォリオ →</a>')
+        return _inject_unified_shell(html, "charts")
+    if page_key == "portfolio":
+        html = (WEB_DIR / "portfolio.html").read_text(encoding="utf-8")
+        html = html.replace('<a href="/">← RiskLens　個別銘柄</a>', '<a href="/charts">← RiskLens　個別銘柄</a>')
+        return _inject_unified_shell(html, "portfolio")
+    if page_key == "optimization":
+        html = (WEB_DIR / "optimization.html").read_text(encoding="utf-8")
+        return _inject_unified_shell(html, "optimization")
+    if page_key == "compare":
+        html = (WEB_DIR / "compare.html").read_text(encoding="utf-8")
+        panels = "".join((WEB_DIR / name).read_text(encoding="utf-8") for name in RollingComparison.panels)
+        html = html.replace("<!--panels-->", panels)
+        return _inject_unified_shell(html, "compare")
+    raise ValueError(f"Unknown page key: {page_key!r}")
 
 
 def _get_default_shock_scenario() -> ShockScenario:
@@ -543,6 +618,10 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
             return self.market_source
         return default_market_source()
 
+    @property
+    def _rf_fetcher(self) -> Any:
+        return getattr(self.server, "rf_fetcher", None)
+
     def _is_allowed_host_header(self) -> bool:
         host_header = (self.headers.get("Host") or "").strip().lower()
         if not host_header:
@@ -567,8 +646,57 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
         encoded = json.dumps(body, ensure_ascii=False, allow_nan=False).encode("utf-8")
         self._send_bytes(status, "application/json; charset=utf-8", encoded)
 
+    def _send_raw_json(self, status: HTTPStatus, json_text: str) -> None:
+        self._send_bytes(status, "application/json; charset=utf-8", json_text.encode("utf-8"))
+
     def _send_html(self, html_text: str) -> None:
         self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", html_text.encode("utf-8"))
+
+    def _send_markdown(self, md_text: str, *, filename: Optional[str] = None) -> None:
+        encoded = md_text.encode("utf-8")
+        self.send_response(int(HTTPStatus.OK))
+        self.send_header("Content-Type", "text/markdown; charset=utf-8")
+        if filename:
+            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+        self.send_header("Content-Length", str(len(encoded)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(encoded)
+
+    def _read_json_body(self) -> Optional[dict[str, Any]]:
+        content_length_raw = self.headers.get("Content-Length")
+        try:
+            content_length = int(content_length_raw or "0")
+        except ValueError:
+            self._send_json(
+                HTTPStatus.BAD_REQUEST,
+                {"error_code": "invalid_content_length", "message": "Content-Length が不正です。"},
+            )
+            return None
+
+        if content_length <= 0 or content_length > MAX_REQUEST_BYTES:
+            self._send_json(
+                HTTPStatus.BAD_REQUEST,
+                {"error_code": "invalid_payload_size", "message": "リクエストボディのサイズが不正です。"},
+            )
+            return None
+
+        raw_body = self.rfile.read(content_length)
+        try:
+            payload = json.loads(raw_body.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            self._send_json(
+                HTTPStatus.BAD_REQUEST,
+                {"error_code": "invalid_json", "message": "JSON の解析に失敗しました。"},
+            )
+            return None
+        if not isinstance(payload, dict):
+            self._send_json(
+                HTTPStatus.BAD_REQUEST,
+                {"error_code": "invalid_json", "message": "JSON オブジェクトを指定してください。"},
+            )
+            return None
+        return payload
 
     def do_GET(self) -> None:  # noqa: N802
         if not self._is_allowed_host_header():
@@ -582,39 +710,191 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
         path = url.path
         query = parse_qs(url.query)
 
-        if path in ("/", "/index.html", "/dashboard"):
-            self._send_html(DASHBOARD_HTML_PATH.read_text(encoding="utf-8"))
+        # 1. Static asset allowlist
+        if path in STATIC_ASSET_ALLOWLIST:
+            fname, mime = STATIC_ASSET_ALLOWLIST[path]
+            self._send_bytes(HTTPStatus.OK, mime, (WEB_DIR / fname).read_bytes())
             return
 
-        if path == "/api/dashboard":
-            req_mode = query.get("mode", ["auto"])[0].strip().lower()
-            if req_mode == "auto":
-                req_mode = "local" if self._local_bundle is not None else "demo"
-            tickers_raw = query.get("tickers", [""])[0] or None
-            try:
+        # 2. Unified HTML pages
+        if path in ("/", "/index.html", "/dashboard"):
+            self._send_html(render_unified_page("dashboard"))
+            return
+        if path == "/shock":
+            self._send_html(render_unified_page("shock"))
+            return
+        if path == "/charts":
+            self._send_html(render_unified_page("charts"))
+            return
+        if path == "/portfolio":
+            self._send_html(render_unified_page("portfolio"))
+            return
+        if path == "/optimization":
+            self._send_html(render_unified_page("optimization"))
+            return
+        if path == "/compare" and "mode" not in query and "symbols" not in query:
+            self._send_html(render_unified_page("compare"))
+            return
+
+        # 3. Unified API endpoints (single port)
+        try:
+            if path == "/api/dashboard":
+                req_mode = query.get("mode", ["auto"])[0].strip().lower()
+                if req_mode == "auto":
+                    req_mode = "local" if self._local_bundle is not None else "demo"
+                tickers_raw = query.get("tickers", [""])[0] or None
                 payload = build_dashboard_payload(
                     mode=req_mode,
                     tickers=tickers_raw,
                     source=self._market_source if req_mode == "market" else None,
                     local_bundle=self._local_bundle,
                 )
-            except (ShockCalculationError, PriceError, ValueError) as exc:
-                self._send_json(
-                    HTTPStatus.BAD_REQUEST,
-                    {
-                        "error_code": getattr(exc, "error_code", "dashboard_error"),
-                        "message": str(exc),
-                        "error": str(exc),
-                    },
-                )
+                self._send_json(HTTPStatus.OK, payload)
                 return
-            self._send_json(HTTPStatus.OK, payload)
+
+            if path == "/api/initial":
+                self._send_json(HTTPStatus.OK, build_initial_payload(self._local_bundle))
+                return
+
+            if path == "/history":
+                ticker = query.get("ticker", [""])[0]
+                if ticker == "DEMO":
+                    body = chart_json(DemoChartSource(), ticker, "2024-01-01", "2027-01-01")
+                else:
+                    body = chart_json(self._market_source, ticker, *chart_period())
+                self._send_raw_json(HTTPStatus.OK, body)
+                return
+
+            if path == "/basket":
+                src = self._market_source if query.get("mode") == ["market"] else None
+                self._send_raw_json(HTTPStatus.OK, json.dumps(portfolio_data(src), allow_nan=False))
+                return
+
+            if path in ("/compare", "/api/compare"):
+                if query.get("mode") == ["demo"]:
+                    body = comparison_json(demo_levels(), RollingComparison.extensions)
+                else:
+                    tickers = query.get("symbols", [""])[0].split(",")
+                    body = market_json(
+                        self._market_source,
+                        tickers,
+                        *chart_period(),
+                        RollingComparison.extensions,
+                    )
+                self._send_raw_json(HTTPStatus.OK, body)
+                return
+
+            if path in ("/analysis", "/report.md"):
+                days = int(query.get("days", ["250"])[0])
+                mode = query.get("mode", ["demo"])[0]
+                tickers_raw = query.get("tickers", [""])[0] or None
+                cap_raw = query.get("cap", [""])[0] or None
+                rf_source = query.get("rf", ["none"])[0]
+                opt_payload = optimization_report(
+                    days,
+                    mode=mode,
+                    tickers=tickers_raw,
+                    source=self._market_source if mode == "market" else None,
+                    cap=cap_raw,
+                    rf_source=rf_source,
+                    rf_fetcher=self._rf_fetcher,
+                )
+                if path == "/report.md":
+                    self._send_markdown(render_optimization_report_markdown(opt_payload))
+                    return
+                self._send_raw_json(HTTPStatus.OK, json.dumps(opt_payload, allow_nan=False))
+                return
+        except (ShockCalculationError, PriceError, ValueError) as exc:
+            self._send_json(
+                HTTPStatus.BAD_REQUEST,
+                {
+                    "error_code": getattr(exc, "error_code", "dashboard_error"),
+                    "message": str(exc),
+                    "error": str(exc),
+                },
+            )
             return
 
         self._send_json(
             HTTPStatus.NOT_FOUND,
             {"error_code": "not_found", "message": f"未定義のパスです: {path}"},
         )
+
+    def do_POST(self) -> None:  # noqa: N802
+        if not self._is_allowed_host_header():
+            self._send_json(
+                HTTPStatus.FORBIDDEN,
+                {"error_code": "forbidden_host", "message": "ループバック以外の Host ヘッダは拒否されました。"},
+            )
+            return
+
+        path = urlsplit(self.path).path
+        if path not in ("/api/calculate", "/api/report.md"):
+            self._send_json(
+                HTTPStatus.NOT_FOUND,
+                {"error_code": "not_found", "message": f"未定義のパスです: {path}"},
+            )
+            return
+
+        payload = self._read_json_body()
+        if payload is None:
+            return
+
+        try:
+            holdings, scenario, usdjpy, data_mode, as_of = parse_calculation_request(payload)
+            bt_win = _parse_backtest_window(payload.get("backtest_window"))
+            compound_sc, compound_sens = parse_compound_stress_subrequest(
+                payload.get("compound_stress"),
+                holdings,
+                data_mode=data_mode,
+            )
+            result = calculate_shock(
+                holdings=holdings,
+                scenario=scenario,
+                usdjpy=usdjpy,
+                data_mode=data_mode,
+                valuation_as_of=as_of,
+            )
+            compound_res = calculate_compound_stress(
+                holdings=holdings,
+                scenario=compound_sc,
+                usdjpy=usdjpy,
+                sensitivities=compound_sens,
+                data_mode=data_mode,
+                valuation_as_of=as_of,
+            )
+            hist_dict, bt_dict = _build_historical_and_backtest_dicts(
+                holdings,
+                usdjpy=usdjpy,
+                data_mode=data_mode,
+                shock_result=result,
+                local_bundle=self._local_bundle,
+                backtest_window=bt_win,
+            )
+        except ShockCalculationError as exc:
+            self._send_json(
+                HTTPStatus.BAD_REQUEST,
+                {"error_code": exc.error_code, "message": str(exc)},
+            )
+            return
+
+        shock_dict = result_to_dict(result)
+        compound_dict = compound_result_to_dict(compound_res)
+        if path == "/api/report.md":
+            md_text = render_risk_report_markdown(
+                shock_dict,
+                hist_dict,
+                compound_stress_dict=compound_dict,
+                backtest_dict=bt_dict,
+            )
+            fname = "risklens-report-demo.md" if result.is_demo else "risklens-report-local.md"
+            self._send_markdown(md_text, filename=fname)
+            return
+
+        shock_dict["compound_stress"] = compound_dict
+        shock_dict["historical_risk"] = hist_dict
+        shock_dict["backtest"] = bt_dict
+        self._send_json(HTTPStatus.OK, shock_dict)
 
 
 def create_dashboard_server(
@@ -623,6 +903,7 @@ def create_dashboard_server(
     *,
     local_bundle: Optional[LocalPortfolioBundle] = None,
     market_source: Optional[PriceSource] = None,
+    rf_fetcher: Any = None,
 ) -> ThreadingHTTPServer:
     """Create a loopback-only unified Dashboard ThreadingHTTPServer; refuses external bindings."""
     if host not in ALLOWED_LOOPBACK_HOSTS:
@@ -632,4 +913,5 @@ def create_dashboard_server(
     server = ThreadingHTTPServer((host, port), DashboardRequestHandler)
     server.local_bundle = local_bundle  # type: ignore[attr-defined]
     server.market_source = market_source  # type: ignore[attr-defined]
+    server.rf_fetcher = rf_fetcher  # type: ignore[attr-defined]
     return server
