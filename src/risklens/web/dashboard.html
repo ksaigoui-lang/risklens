@@ -1705,16 +1705,16 @@
         $("betaBar").innerHTML =
           '<span class="micro-seg-primary" style="width:' + betaBarW.toFixed(1) + '%"></span>';
 
-        // KPI 4: Shock Loss Preset (Dashed Amber)
+        // KPI 4: Shock Loss Preset (Dashed Amber, calm neutral ink with +/- sign)
         const sp = data.shock_preset;
         const ss = sp.summary;
         $("shockPresetTitle").textContent = "ショック損失（米−10%・円−5%）";
         const pnlEl = $("valShockPnl");
         pnlEl.innerHTML = fmtJpyHtml(ss.total_pnl_jpy, true, false);
-        pnlEl.className = "kpi-big num " + signClass(ss.total_pnl_jpy);
+        pnlEl.className = "kpi-big num";
         const rateEl = $("valShockRate");
         rateEl.textContent = fmtPct(ss.total_return_jpy, true, 2);
-        rateEl.className = "val " + signClass(ss.total_return_jpy);
+        rateEl.className = "val";
         $("valShockPost").textContent = "後 " + fmtJpyCompact(ss.total_post_shock_value_jpy, false);
         const eqAbs = Math.abs(ss.total_local_equity_pnl_jpy || 0);
         const fxAbs = Math.abs((ss.total_fx_pnl_jpy || 0) + (ss.total_cross_term_pnl_jpy || 0));
