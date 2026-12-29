@@ -37,8 +37,8 @@
       --error-border: #dc2626;
       --error-ink: #991b1b;
 
-      /* Typography: DIN Alternate (owner-selected for numerals & UI) + Japanese fallback */
-      --font-ui: "DIN Alternate", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      /* Typography: Quant-terminal SF Mono + Hiragino Sans UI (600 / -0.01em) + DIN Alternate numerals */
+      --font-ui: "SF Mono", "DIN Alternate", "Hiragino Sans", "Hiragino Kaku Gothic ProN", monospace;
       --font-num: "DIN Alternate", "DIN Condensed", "Helvetica Neue", "SF Pro Display", sans-serif;
 
       /* Strict 5-step Type Scale */
@@ -75,6 +75,7 @@
       color: var(--text);
       font-family: var(--font-ui);
       font-size: var(--fs-sm);
+      letter-spacing: -0.01em;
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
@@ -128,7 +129,7 @@
       margin: 0;
       font-size: var(--fs-lg);
       font-weight: 600;
-      letter-spacing: -0.025em;
+      letter-spacing: -0.01em;
       color: var(--text);
       line-height: 1.25;
     }
