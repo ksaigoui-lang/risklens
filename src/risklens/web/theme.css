@@ -58,8 +58,15 @@
   --rl-sp-8: 32px;
   --rl-sp-12: 48px;
 
-  /* Soft natural shadow (no colored glow, no heavy elevation) */
-  --rl-shadow-card: 0 1px 2px rgba(24, 23, 31, 0.03), 0 4px 12px -4px rgba(24, 23, 31, 0.03);
+  /* Strict 5-step Type Scale */
+  --rl-fs-xs: 12px;
+  --rl-fs-sm: 14px;
+  --rl-fs-md: 18px;
+  --rl-fs-lg: 24px;
+  --rl-fs-xl: 36px;
+
+  /* Single soft natural shadow (no gradients, no blur, no heavy elevation) */
+  --rl-shadow-card: 0 1px 2px rgba(24, 23, 31, 0.04);
 }
 
 *, *::before, *::after {

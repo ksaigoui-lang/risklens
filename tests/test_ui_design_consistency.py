@@ -70,36 +70,57 @@ def test_theme_css_enforces_palette_tabular_nums_fact_assumption_and_44px_mobile
         assert token in css
 
     assert "linear-gradient" not in css
+    assert "backdrop-filter" not in css
 
 
 def test_dashboard_home_and_shell_satisfy_25_rule_craft_invariants(
     design_server_url: str,
 ) -> None:
-    """ダッシュボードとシェルがロゴアイコン無し・4枚KPI列＋主チャート構成・角丸階層・色のみ依存排除を満たすこと。"""
+    """ダッシュボードとシェルがAI感排除（絵文字/グラデ/ぼかし無し・8pxグリッド・5段階文字・1影・1アクセント・シナリオピル）を満たすこと。"""
     _, _, html = _get(f"{design_server_url}/")
     for marker in (
         "--font-num:",
+        "--fs-xs: 12px;",
+        "--fs-sm: 14px;",
+        "--fs-md: 18px;",
+        "--fs-lg: 24px;",
+        "--fs-xl: 36px;",
+        "--sp-1: 8px;",
+        "--sp-2: 16px;",
+        "--sp-3: 24px;",
+        "--sp-4: 32px;",
+        "--sp-6: 48px;",
         "--radius-card: 16px;",
         "--radius-panel: 10px;",
         "--radius-control: 8px;",
         "--radius-tag: 6px;",
         "kpi-row-4",
         'id="cardMainChart"',
+        'data-scenario="baseline"',
+        'data-scenario="us_down10"',
+        'data-scenario="fx_down5"',
+        "通常",
+        "米株-10%",
+        "円高-5%",
         "tabular-nums lining-nums",
         "num-unit",
         "1.5px dashed var(--assump-border)",
         'id="valProfileDailyVol"',
         'id="valProfileMdd"',
+        'id="totalSparkline"',
     ):
         assert marker in html
 
     assert "border-radius: 999px" not in html
+    assert "linear-gradient" not in html
+    assert "backdrop-filter" not in html
     assert "MODE_ICONS" not in html
     assert "⚠" not in html
     assert "⚡" not in html
 
     _, _, shell_js = _get(f"{design_server_url}/shell.js")
     assert "linear-gradient" not in shell_js
+    assert "backdrop-filter" not in shell_js
     assert "border-radius:999px" not in shell_js
     assert "MODE_ICONS" not in shell_js
     assert "ICONS.brand" not in shell_js

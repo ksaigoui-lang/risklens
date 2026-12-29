@@ -6,52 +6,63 @@
   <title>RiskLens｜ポートフォリオ概要</title>
   <style>
     :root {
-      --bg: #f7f6fb;
+      /* Ground & Surfaces */
+      --bg: #f6f6fa;
       --surface: #ffffff;
-      --surface-subtle: #f3f1f8;
+      --surface-subtle: #f1f0f6;
       --text: #18171f;
       --text-soft: #363445;
       --muted: #5f5c73;
-      --border: #eae6f4;
-      --border-strong: #d8d2e8;
+      --border: #e9e7f0;
+      --border-strong: #d8d5e3;
+
+      /* Single soft-purple accent */
       --accent: #6d5ce7;
-      --accent-soft: #d9d3f8;
+      --accent-soft: #dcd6fa;
       --accent-hover: #5b4ad6;
       --accent-tint: #f2effe;
       --accent-border: #dad2f8;
       --accent-ink: #4b3ab8;
-      --cta-dark: #18171f;
-      --cta-dark-hover: #2d2b38;
+
+      /* Fact (solid) vs Assumption/Shock (dashed amber) */
       --assump-bg: #fffdf8;
       --assump-border: #d97706;
-      --assump-tint: #fef4d6;
       --assump-ink: #8a3d0b;
-      --assump-hairline: #f1dcb3;
+
+      /* PnL sign colors ONLY (always paired with +/-) */
       --gain: #0d7450;
       --loss: #b82938;
       --neutral-num: #545266;
       --error-bg: #fef2f2;
       --error-border: #dc2626;
       --error-ink: #991b1b;
+
+      /* Typography: quiet Japanese UI + moomoo-style tabular numerals */
       --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
       --font-num: "SF Pro Display", "SF Compact Display", -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Inter", sans-serif;
 
-      /* Size-differentiated radii */
+      /* Strict 5-step Type Scale */
+      --fs-xs: 12px;
+      --fs-sm: 14px;
+      --fs-md: 18px;
+      --fs-lg: 24px;
+      --fs-xl: 36px;
+
+      /* Strict 8px Spacing Grid */
+      --sp-1: 8px;
+      --sp-2: 16px;
+      --sp-3: 24px;
+      --sp-4: 32px;
+      --sp-6: 48px;
+
+      /* Size-differentiated Radii */
       --radius-card: 16px;
       --radius-panel: 10px;
       --radius-control: 8px;
       --radius-tag: 6px;
 
-      /* Strict spacing scale: 4, 8, 12, 16, 24, 32, 48 */
-      --sp-1: 4px;
-      --sp-2: 8px;
-      --sp-3: 12px;
-      --sp-4: 16px;
-      --sp-6: 24px;
-      --sp-8: 32px;
-      --sp-12: 48px;
-
-      --shadow-card: 0 1px 2px rgba(24, 23, 31, 0.03), 0 4px 12px -4px rgba(24, 23, 31, 0.03);
+      /* Single shadow across the entire UI */
+      --shadow-card: 0 1px 2px rgba(24, 23, 31, 0.04);
     }
 
     * { box-sizing: border-box; }
@@ -63,7 +74,7 @@
       background: var(--bg);
       color: var(--text);
       font-family: var(--font-ui);
-      font-size: 14px;
+      font-size: var(--fs-sm);
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
@@ -73,17 +84,17 @@
     .rl-page {
       max-width: 1200px;
       margin: 0 auto;
-      padding: var(--sp-6) var(--sp-8) var(--sp-12);
+      padding: var(--sp-3) var(--sp-4) var(--sp-6);
     }
 
-    /* Top Greeting / Summary Header Row (mirrors reference layout) */
+    /* Header */
     .dash-head {
       display: flex;
       flex-wrap: wrap;
       align-items: flex-end;
       justify-content: space-between;
-      gap: var(--sp-4);
-      margin-bottom: var(--sp-6);
+      gap: var(--sp-2);
+      margin-bottom: var(--sp-3);
     }
 
     .dash-title-group {
@@ -94,19 +105,19 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: var(--sp-2);
+      gap: var(--sp-1);
       margin-bottom: var(--sp-1);
     }
 
     .brand-mark {
-      font-size: 0.78rem;
+      font-size: var(--fs-xs);
       font-weight: 600;
       color: var(--text);
       letter-spacing: -0.01em;
     }
 
     .dash-meta {
-      font-size: 0.76rem;
+      font-size: var(--fs-xs);
       font-weight: 400;
       color: var(--muted);
       font-variant-numeric: tabular-nums;
@@ -115,80 +126,77 @@
 
     h1 {
       margin: 0;
-      font-size: 1.65rem;
+      font-size: var(--fs-lg);
       font-weight: 600;
-      letter-spacing: -0.03em;
+      letter-spacing: -0.025em;
       color: var(--text);
-      line-height: 1.2;
+      line-height: 1.25;
     }
 
     .dash-head-right {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: var(--sp-4);
+      gap: var(--sp-2);
     }
 
-    /* Quick inline stat strip next to mode toggle (like reference header strip) */
     .header-stats {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: var(--sp-4);
-      padding-right: var(--sp-4);
+      gap: var(--sp-2);
+      padding-right: var(--sp-2);
       border-right: 1px solid var(--border-strong);
     }
 
     .h-stat {
       display: flex;
       flex-direction: column;
-      line-height: 1.25;
+      line-height: 1.3;
     }
 
     .h-stat-label {
-      font-size: 0.68rem;
+      font-size: var(--fs-xs);
       color: var(--muted);
       font-weight: 400;
     }
 
     .h-stat-val {
       font-family: var(--font-num);
-      font-size: 0.86rem;
+      font-size: var(--fs-sm);
       font-weight: 600;
       letter-spacing: -0.02em;
       color: var(--text);
       font-variant-numeric: tabular-nums lining-nums;
     }
 
-    /* Permanent Mode Badge (6px tag + distinct icon + label) */
+    /* Permanent Mode Badge (the ONLY pill badge in the UI) */
     .mode-pill {
       display: inline-flex;
       align-items: center;
-      gap: var(--sp-1);
-      padding: 2px var(--sp-2);
+      padding: 2px var(--sp-1);
       border-radius: var(--radius-tag);
-      font-size: 0.72rem;
+      font-size: var(--fs-xs);
       font-weight: 500;
       border: 1px solid var(--border-strong);
       background: var(--surface);
       color: var(--text);
       white-space: nowrap;
-      line-height: 1.3;
+      line-height: 1.4;
     }
 
-    .mode-pill svg { flex-shrink: 0; }
     .mode-pill.is-demo { background: var(--accent-tint); border-color: var(--accent-border); color: var(--accent-ink); }
-    .mode-pill.is-market { background: #f5f3ff; border-color: #c4b5fd; color: #5b21b6; }
-    .mode-pill.is-local { background: #f3f4f8; border-color: #cbd5e1; color: #1e293b; }
+    .mode-pill.is-market { background: var(--accent-tint); border-color: var(--accent-border); color: var(--accent-ink); }
+    .mode-pill.is-local { background: var(--surface); border-color: var(--border-strong); color: var(--text); }
 
-    /* Segmented mode toggle: outer 10px, padding 4px -> inner 6px */
+    /* Segmented mode toggle */
     .seg-group {
       display: inline-flex;
       background: var(--surface-subtle);
       border: 1px solid var(--border);
       border-radius: var(--radius-panel);
-      padding: var(--sp-1);
-      gap: var(--sp-1);
+      padding: 4px;
+      gap: 4px;
     }
 
     .seg-btn {
@@ -197,9 +205,9 @@
       background: transparent;
       color: var(--muted);
       font: inherit;
-      font-size: 0.8rem;
+      font-size: var(--fs-xs);
       font-weight: 500;
-      padding: 0 var(--sp-3);
+      padding: 0 var(--sp-2);
       min-height: 44px;
       border-radius: var(--radius-tag);
       cursor: pointer;
@@ -211,7 +219,7 @@
       background: var(--surface);
       color: var(--text);
       border-color: var(--border);
-      box-shadow: 0 1px 2px rgba(24, 23, 31, 0.05);
+      box-shadow: var(--shadow-card);
     }
     .seg-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
@@ -220,24 +228,24 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: var(--sp-3);
+      gap: var(--sp-2);
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-panel);
-      padding: var(--sp-3) var(--sp-4);
-      margin-bottom: var(--sp-4);
+      padding: var(--sp-2);
+      margin-bottom: var(--sp-2);
     }
 
-    .market-bar label { font-size: 0.78rem; font-weight: 500; color: var(--muted); white-space: nowrap; }
+    .market-bar label { font-size: var(--fs-xs); font-weight: 500; color: var(--muted); white-space: nowrap; }
     .market-bar input {
       flex: 1;
       min-width: 180px;
       min-height: 44px;
-      padding: var(--sp-2) var(--sp-3);
+      padding: var(--sp-1) var(--sp-2);
       border: 1px solid var(--border-strong);
       border-radius: var(--radius-control);
       font: inherit;
-      font-size: 0.88rem;
+      font-size: var(--fs-sm);
       color: var(--text);
       background: var(--bg);
     }
@@ -245,13 +253,17 @@
     /* Buttons */
     .btn-primary {
       appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       border: 1px solid var(--accent);
       background: var(--accent);
       color: #ffffff;
+      text-decoration: none;
       font: inherit;
-      font-size: 0.82rem;
+      font-size: var(--fs-sm);
       font-weight: 500;
-      padding: 0 var(--sp-4);
+      padding: 0 var(--sp-2);
       min-height: 44px;
       border-radius: var(--radius-control);
       cursor: pointer;
@@ -259,26 +271,6 @@
     }
     .btn-primary:hover { background: var(--accent-hover); }
     .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
-
-    .btn-dark {
-      appearance: none;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      border: 1px solid var(--cta-dark);
-      background: var(--cta-dark);
-      color: #ffffff;
-      text-decoration: none;
-      font: inherit;
-      font-size: 0.82rem;
-      font-weight: 500;
-      padding: 0 var(--sp-4);
-      min-height: 44px;
-      border-radius: var(--radius-control);
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .btn-dark:hover { background: var(--cta-dark-hover); }
 
     .btn-outline {
       appearance: none;
@@ -290,9 +282,9 @@
       color: var(--text);
       text-decoration: none;
       font: inherit;
-      font-size: 0.82rem;
+      font-size: var(--fs-sm);
       font-weight: 500;
-      padding: 0 var(--sp-4);
+      padding: 0 var(--sp-2);
       min-height: 44px;
       border-radius: var(--radius-control);
       cursor: pointer;
@@ -306,9 +298,9 @@
       background: var(--surface);
       color: var(--loss);
       font: inherit;
-      font-size: 0.82rem;
+      font-size: var(--fs-sm);
       font-weight: 500;
-      padding: 0 var(--sp-4);
+      padding: 0 var(--sp-2);
       min-height: 44px;
       border-radius: var(--radius-control);
       cursor: pointer;
@@ -318,7 +310,7 @@
     .btn-danger-outline:disabled { opacity: 0.45; cursor: not-allowed; }
 
     /* Status & Error */
-    .status-line { font-size: 0.78rem; color: var(--muted); margin-bottom: var(--sp-2); }
+    .status-line { font-size: var(--fs-xs); color: var(--muted); margin-bottom: var(--sp-1); }
     .status-line:empty { display: none; }
 
     .error-banner {
@@ -326,40 +318,40 @@
       border: 1px solid var(--error-border);
       color: var(--error-ink);
       border-radius: var(--radius-panel);
-      padding: var(--sp-3) var(--sp-4);
-      margin-bottom: var(--sp-4);
+      padding: var(--sp-2);
+      margin-bottom: var(--sp-2);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: var(--sp-3);
-      font-size: 0.84rem;
+      gap: var(--sp-2);
+      font-size: var(--fs-sm);
     }
 
-    /* Fact vs Assumption subtle inline legend */
+    /* Fact vs Assumption inline legend */
     .legend-row {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: var(--sp-2) var(--sp-4);
-      margin-bottom: var(--sp-3);
-      font-size: 0.74rem;
+      gap: var(--sp-1) var(--sp-2);
+      margin-bottom: var(--sp-2);
+      font-size: var(--fs-xs);
       color: var(--muted);
     }
 
-    .legend-items { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); }
-    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
-    .legend-swatch { display: inline-block; width: 14px; height: 9px; border-radius: 2px; flex-shrink: 0; }
+    .legend-items { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+    .legend-item { display: inline-flex; align-items: center; gap: var(--sp-1); }
+    .legend-swatch { display: inline-block; width: 16px; height: 8px; border-radius: 2px; flex-shrink: 0; }
     .swatch-fact { background: var(--surface); border: 1.5px solid var(--border-strong); }
     .swatch-assump { background: var(--assump-bg); border: 1.5px dashed var(--assump-border); }
 
-    /* Shared Card */
+    /* Card base: single shadow, clean border, 8px grid padding */
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-card);
-      padding: var(--sp-4) 20px;
+      padding: var(--sp-2);
       box-shadow: var(--shadow-card);
       display: flex;
       flex-direction: column;
@@ -374,55 +366,48 @@
 
     .card-top {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
-      gap: var(--sp-2);
-      margin-bottom: var(--sp-2);
+      gap: var(--sp-1);
+      margin-bottom: var(--sp-1);
     }
 
     .card-label {
       margin: 0;
-      font-size: 0.76rem;
+      font-size: var(--fs-xs);
       font-weight: 500;
       color: var(--muted);
-      letter-spacing: 0.01em;
+      line-height: 1.4;
+      min-width: 0;
     }
 
-    .tag {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--sp-1);
-      padding: 2px 6px;
-      border-radius: var(--radius-tag);
-      font-size: 0.68rem;
-      font-weight: 500;
+    /* Plain muted text caption (NO colored pill badges) */
+    .card-note {
+      font-size: var(--fs-xs);
+      font-weight: 400;
+      color: var(--muted);
       white-space: nowrap;
-      line-height: 1.3;
+      flex-shrink: 0;
+      line-height: 1.4;
+      font-variant-numeric: tabular-nums;
     }
-    .tag svg { flex-shrink: 0; }
-    .tag-fact { background: var(--bg); color: var(--muted); border: 1px solid var(--border); }
-    .tag-assump { background: var(--assump-tint); color: var(--assump-ink); border: 1px dashed var(--assump-border); }
-    .tag-warn { background: var(--assump-tint); color: var(--assump-ink); border: 1px solid #eab349; }
 
-    /* Numerals (moomoo-style tabular lining, medium-semibold 500-600, tight tracking) */
+    .card-note-assump {
+      color: var(--assump-ink);
+      font-weight: 500;
+    }
+
+    /* Numerals (moomoo-style tabular lining, 500-600, tight tracking) */
     .num {
       font-family: var(--font-num);
       font-variant-numeric: tabular-nums lining-nums;
       font-feature-settings: "tnum" 1, "lnum" 1;
     }
 
-    .num-unit {
-      font-family: var(--font-ui);
-      font-size: 0.56em;
-      font-weight: 400;
-      color: var(--muted);
-      letter-spacing: 0;
-      margin-left: 3px;
-    }
-
+    .num-unit,
     .num-unit-sm {
       font-family: var(--font-ui);
-      font-size: 0.76em;
+      font-size: var(--fs-xs);
       font-weight: 400;
       color: var(--muted);
       letter-spacing: 0;
@@ -434,23 +419,23 @@
     .num-zero { color: var(--neutral-num); }
 
     /* ========================================================================
-     * ROW 1: 4 Equal-Width Compact KPI Stat Cards (exact reference rhythm)
+     * ROW 1: 4 KPI Cards (総額 / 95% VaR / beta / ショック損失)
      * ======================================================================== */
     .kpi-row-4 {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: var(--sp-4);
-      margin-bottom: var(--sp-4);
+      gap: var(--sp-2);
+      margin-bottom: var(--sp-2);
     }
 
     .kpi-big {
-      font-size: 1.55rem;
+      font-size: var(--fs-lg);
       font-weight: 600;
-      letter-spacing: -0.035em;
-      line-height: 1.15;
+      letter-spacing: -0.03em;
+      line-height: 1.2;
       color: var(--text);
-      margin-bottom: 6px;
-      word-break: break-word;
+      margin-bottom: var(--sp-1);
+      overflow-wrap: anywhere;
     }
 
     .kpi-big.num-gain, .kpi-subline .val.num-gain, .profile-val.num-gain { color: var(--gain); }
@@ -459,12 +444,14 @@
 
     .kpi-subline {
       display: flex;
+      flex-wrap: wrap;
       align-items: baseline;
       justify-content: space-between;
-      gap: var(--sp-2);
-      font-size: 0.74rem;
+      gap: var(--sp-1);
+      font-size: var(--fs-xs);
       color: var(--muted);
-      margin-bottom: var(--sp-3);
+      margin-bottom: var(--sp-2);
+      line-height: 1.4;
     }
 
     .kpi-subline .val {
@@ -472,8 +459,25 @@
       font-weight: 500;
       letter-spacing: -0.015em;
       color: var(--text-soft);
+      white-space: nowrap;
     }
 
+    /* Small real-data sparkline inside KPI 1 */
+    .sparkline-wrap {
+      height: 24px;
+      width: 100%;
+      display: flex;
+      align-items: flex-end;
+    }
+
+    .sparkline-svg {
+      width: 100%;
+      height: 24px;
+      display: block;
+      overflow: visible;
+    }
+
+    /* Progress bars inside KPI 2, 3, 4 (single soft-purple accent, neutral track) */
     .micro-bar {
       display: flex;
       height: 4px;
@@ -481,91 +485,268 @@
       overflow: hidden;
       background: var(--surface-subtle);
       gap: 2px;
+      margin-top: auto;
     }
 
     .micro-seg-primary { background: var(--accent); }
-    .micro-seg-mid { background: #a89cf0; }
     .micro-seg-soft { background: var(--accent-soft); }
     .micro-seg-loss { background: var(--loss); }
     .micro-seg-amber { background: var(--assump-border); }
-    .micro-seg-dark { background: #2c2a3a; }
-
-    .kpi-link {
-      font-size: 0.72rem;
-      color: var(--accent-ink);
-      text-decoration: none;
-      font-weight: 500;
-      white-space: nowrap;
-    }
-    .kpi-link:hover { text-decoration: underline; }
 
     /* ========================================================================
-     * ROW 2: Asymmetric 2-Column Split (left 4 cols stacked / right 8 cols big chart)
+     * ROW 2: Asymmetric Split (Left Large Hero Chart span-8 / Right Small Cards span-4)
      * ======================================================================== */
     .main-split {
       display: grid;
       grid-template-columns: repeat(12, minmax(0, 1fr));
-      gap: var(--sp-4);
-      margin-bottom: var(--sp-4);
-      align-items: stretch;
+      gap: var(--sp-2);
+      margin-bottom: var(--sp-2);
+      align-items: start;
     }
 
-    .left-stack {
-      grid-column: span 5;
-      display: flex;
-      flex-direction: column;
-      gap: var(--sp-4);
-      min-width: 0;
-    }
-
-    .right-hero {
-      grid-column: span 7;
+    .hero-col {
+      grid-column: span 8;
       min-width: 0;
       display: flex;
       flex-direction: column;
     }
 
-    .right-hero .card {
-      flex: 1;
-      padding: var(--sp-6);
+    .hero-col .card {
+      padding: var(--sp-3);
+      justify-content: flex-start;
     }
 
-    /* Compact Risk Contribution list (inside left top card) */
+    .side-col {
+      grid-column: span 4;
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-2);
+      min-width: 0;
+    }
+
+    /* Hero Chart Header & Scenario Toggle Pills */
+    .chart-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--sp-2);
+      margin-bottom: var(--sp-3);
+    }
+
+    .chart-title-block {
+      min-width: 0;
+      flex: 1 1 220px;
+    }
+
+    .chart-hero-num {
+      font-family: var(--font-num);
+      font-size: var(--fs-xl);
+      font-weight: 600;
+      letter-spacing: -0.035em;
+      line-height: 1.15;
+      color: var(--text);
+      margin-top: var(--sp-1);
+      overflow-wrap: anywhere;
+    }
+
+    .chart-hero-num.num-loss { color: var(--loss); }
+    .chart-hero-num.num-gain { color: var(--gain); }
+    .chart-hero-num.num-zero { color: var(--neutral-num); }
+
+    .chart-hero-sub {
+      font-size: var(--fs-xs);
+      color: var(--muted);
+      margin-top: var(--sp-1);
+      line-height: 1.4;
+    }
+
+    /* Scenario Toggle Pills (通常 / 米株-10% / 円高-5%) */
+    .scenario-pills {
+      display: inline-flex;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-panel);
+      padding: 4px;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .scenario-pill {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: var(--fs-xs);
+      font-weight: 500;
+      padding: 0 var(--sp-2);
+      min-height: 44px;
+      border-radius: var(--radius-tag);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .scenario-pill:hover { color: var(--text); }
+    .scenario-pill.is-active {
+      background: var(--surface);
+      color: var(--accent-ink);
+      border-color: var(--accent-border);
+      box-shadow: var(--shadow-card);
+    }
+
+    /* Vertical Bar Chart (100% real data, solid hairline gridlines) */
+    .bar-chart-wrap {
+      display: flex;
+      flex-direction: column;
+      padding-top: var(--sp-2);
+      border-top: 1px solid var(--border);
+    }
+
+    .bar-chart-stage {
+      position: relative;
+      height: 232px;
+      border-bottom: 1px solid var(--border-strong);
+    }
+
+    .bar-gridlines {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .bar-gridline {
+      border-top: 1px solid var(--border);
+      width: 100%;
+      height: 0;
+    }
+
+    .bar-chart-grid {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      align-items: end;
+      gap: var(--sp-2);
+      height: 100%;
+      padding: 0 var(--sp-1);
+    }
+
+    .bar-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      height: 100%;
+      min-width: 0;
+    }
+
+    .bar-val-label {
+      font-family: var(--font-num);
+      font-size: var(--fs-xs);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text-soft);
+      margin-bottom: 4px;
+      white-space: nowrap;
+      text-align: center;
+    }
+
+    .bar-delta-label {
+      font-family: var(--font-num);
+      font-size: var(--fs-xs);
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      margin-bottom: 4px;
+      white-space: nowrap;
+      text-align: center;
+    }
+
+    .bar-rect {
+      width: 100%;
+      max-width: 56px;
+      min-height: 4px;
+      border-radius: 6px 6px 0 0;
+      background: var(--accent);
+      transition: height 0.2s ease;
+    }
+
+    .bar-rect.is-soft { background: var(--accent-soft); }
+
+    .bar-labels-row {
+      display: grid;
+      gap: var(--sp-2);
+      padding: var(--sp-1) var(--sp-1) 0;
+    }
+
+    .bar-x-label {
+      text-align: center;
+      font-size: var(--fs-xs);
+      font-weight: 500;
+      color: var(--muted);
+      line-height: 1.35;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+    }
+
+    .chart-foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-1);
+      margin-top: var(--sp-2);
+      font-size: var(--fs-xs);
+      color: var(--muted);
+    }
+
+    /* Side Card 1: Risk Contribution + Compact Actions */
     .rc-list {
       display: flex;
       flex-direction: column;
-      gap: var(--sp-3);
-      margin: var(--sp-2) 0 var(--sp-4);
+      gap: var(--sp-2);
+      margin: var(--sp-1) 0 var(--sp-2);
     }
 
     .rc-item {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
-      gap: 2px var(--sp-3);
-      align-items: center;
+      gap: 4px var(--sp-2);
+      align-items: baseline;
     }
 
     .rc-item-name {
-      font-size: 0.82rem;
+      font-size: var(--fs-sm);
       font-weight: 500;
       color: var(--text);
+      line-height: 1.35;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
       overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      word-break: break-word;
+    }
+
+    .rc-item-meta {
+      font-size: var(--fs-xs);
+      font-weight: 400;
+      color: var(--muted);
+      margin-left: 4px;
     }
 
     .rc-item-share {
       font-family: var(--font-num);
-      font-size: 0.86rem;
+      font-size: var(--fs-sm);
       font-weight: 600;
       letter-spacing: -0.02em;
       color: var(--text);
       text-align: right;
-    }
-
-    .rc-item-meta {
-      font-size: 0.7rem;
-      color: var(--muted);
+      white-space: nowrap;
     }
 
     .rc-item-bar {
@@ -574,7 +755,6 @@
       border-radius: 4px;
       background: var(--surface-subtle);
       overflow: hidden;
-      margin-top: 2px;
     }
 
     .rc-item-fill {
@@ -585,8 +765,8 @@
 
     .action-row {
       display: flex;
-      gap: var(--sp-2);
-      padding-top: var(--sp-3);
+      gap: var(--sp-1);
+      padding-top: var(--sp-2);
       border-top: 1px solid var(--border);
     }
 
@@ -594,11 +774,10 @@
       flex: 1;
     }
 
-    /* Compact Beta & Profile list (inside left bottom card, mirrors "Team" card) */
+    /* Side Card 2: 99% VaR & Risk Profile Summary */
     .profile-list {
       display: flex;
       flex-direction: column;
-      gap: 0;
       margin-top: var(--sp-1);
     }
 
@@ -606,10 +785,9 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: var(--sp-3);
-      padding: var(--sp-2) 0;
+      gap: var(--sp-2);
+      padding: var(--sp-1) 0;
       border-bottom: 1px solid var(--border);
-      font-size: 0.82rem;
     }
 
     .profile-row:last-child {
@@ -624,179 +802,33 @@
     }
 
     .profile-name strong {
-      font-size: 0.82rem;
+      font-size: var(--fs-sm);
       font-weight: 500;
       color: var(--text);
+      line-height: 1.35;
     }
 
     .profile-name small {
-      font-size: 0.7rem;
+      font-size: var(--fs-xs);
       color: var(--muted);
+      line-height: 1.35;
     }
 
     .profile-val {
       font-family: var(--font-num);
-      font-size: 0.96rem;
+      font-size: var(--fs-md);
       font-weight: 600;
-      letter-spacing: -0.025em;
+      letter-spacing: -0.02em;
       color: var(--text);
       white-space: nowrap;
       text-align: right;
     }
 
     .beta-note {
-      margin: var(--sp-2) 0 0;
-      font-size: 0.72rem;
+      margin: var(--sp-1) 0 0;
+      font-size: var(--fs-xs);
       color: var(--muted);
       line-height: 1.45;
-    }
-
-    /* Right Hero Bar Chart Card (mirrors reference's big bar chart card) */
-    .chart-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: var(--sp-3);
-      margin-bottom: var(--sp-4);
-    }
-
-    .chart-hero-num {
-      font-family: var(--font-num);
-      font-size: 2.3rem;
-      font-weight: 600;
-      letter-spacing: -0.04em;
-      line-height: 1.08;
-      color: var(--text);
-      margin-top: 2px;
-    }
-
-    .chart-hero-sub {
-      font-size: 0.76rem;
-      color: var(--muted);
-      margin-top: var(--sp-1);
-    }
-
-    .chart-tabs {
-      display: inline-flex;
-      background: var(--surface-subtle);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-panel);
-      padding: var(--sp-1);
-      gap: var(--sp-1);
-    }
-
-    .chart-tab {
-      appearance: none;
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--muted);
-      font: inherit;
-      font-size: 0.76rem;
-      font-weight: 500;
-      padding: 0 var(--sp-3);
-      min-height: 44px;
-      border-radius: var(--radius-tag);
-      cursor: pointer;
-      white-space: nowrap;
-    }
-
-    .chart-tab:hover { color: var(--text); }
-    .chart-tab.is-active {
-      background: var(--surface);
-      color: var(--accent-ink);
-      border-color: var(--accent-border);
-      box-shadow: 0 1px 2px rgba(24, 23, 31, 0.04);
-    }
-
-    /* Vertical rounded bar chart (100% real data) */
-    .bar-chart-wrap {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-end;
-      min-height: 240px;
-      padding-top: var(--sp-4);
-      border-top: 1px solid var(--border);
-    }
-
-    .bar-chart-grid {
-      display: grid;
-      align-items: end;
-      gap: var(--sp-4);
-      height: 196px;
-      padding: 0 var(--sp-2);
-      border-bottom: 1px solid var(--border-strong);
-      position: relative;
-      background-image: linear-gradient(to top, rgba(234, 230, 244, 0.65) 1px, transparent 1px);
-      background-size: 100% 25%;
-    }
-
-    .bar-col {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-end;
-      height: 100%;
-      min-width: 0;
-    }
-
-    .bar-val-label {
-      font-family: var(--font-num);
-      font-size: 0.76rem;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-      color: var(--text-soft);
-      margin-bottom: 6px;
-      white-space: nowrap;
-    }
-
-    .bar-rect {
-      width: 100%;
-      max-width: 56px;
-      min-height: 4px;
-      border-radius: 6px 6px 0 0;
-      background: var(--accent);
-      transition: height 0.22s ease;
-    }
-
-    .bar-rect.is-soft {
-      background: var(--accent-soft);
-    }
-
-    .bar-rect.is-amber {
-      background: var(--assump-border);
-    }
-
-    .bar-rect.is-gain {
-      background: var(--gain);
-    }
-
-    .bar-labels-row {
-      display: grid;
-      gap: var(--sp-4);
-      padding: var(--sp-2) var(--sp-2) 0;
-    }
-
-    .bar-x-label {
-      text-align: center;
-      font-size: 0.72rem;
-      font-weight: 500;
-      color: var(--muted);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .chart-foot {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--sp-2);
-      margin-top: var(--sp-4);
-      font-size: 0.74rem;
-      color: var(--muted);
     }
 
     /* ========================================================================
@@ -805,18 +837,18 @@
     .holdings-form-head {
       display: grid;
       grid-template-columns: 1.1fr 1.1fr 1.1fr 44px;
-      gap: var(--sp-3);
-      font-size: 0.74rem;
+      gap: var(--sp-2);
+      font-size: var(--fs-xs);
       font-weight: 500;
       color: var(--muted);
-      margin-bottom: var(--sp-2);
+      margin-bottom: var(--sp-1);
     }
 
     .holdings-row {
       display: grid;
       grid-template-columns: 1.1fr 1.1fr 1.1fr 44px;
-      gap: var(--sp-3);
-      margin-bottom: var(--sp-2);
+      gap: var(--sp-2);
+      margin-bottom: var(--sp-1);
       align-items: center;
     }
 
@@ -825,11 +857,11 @@
     .holdings-fx-input {
       width: 100%;
       min-height: 44px;
-      padding: var(--sp-2) var(--sp-3);
+      padding: var(--sp-1) var(--sp-2);
       border: 1px solid var(--border-strong);
       border-radius: var(--radius-control);
       font: inherit;
-      font-size: 0.86rem;
+      font-size: var(--fs-sm);
       color: var(--text);
       background: var(--bg);
     }
@@ -850,7 +882,7 @@
       border: 1px solid var(--border-strong);
       background: var(--surface);
       color: var(--muted);
-      font-size: 1rem;
+      font-size: var(--fs-md);
       cursor: pointer;
       display: inline-flex;
       align-items: center;
@@ -864,17 +896,17 @@
       flex-wrap: wrap;
       align-items: flex-end;
       justify-content: space-between;
-      gap: var(--sp-4);
-      margin-top: var(--sp-4);
-      padding-top: var(--sp-4);
+      gap: var(--sp-2);
+      margin-top: var(--sp-2);
+      padding-top: var(--sp-2);
       border-top: 1px solid var(--border);
     }
 
-    .holdings-fx-field { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 180px; }
-    .holdings-fx-field label { font-size: 0.74rem; font-weight: 500; color: var(--muted); }
-    .holdings-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+    .holdings-fx-field { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 200px; }
+    .holdings-fx-field label { font-size: var(--fs-xs); font-weight: 500; color: var(--muted); }
+    .holdings-actions { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; }
 
-    .holdings-msg { font-size: 0.8rem; margin-top: var(--sp-2); color: var(--muted); }
+    .holdings-msg { font-size: var(--fs-xs); margin-top: var(--sp-1); color: var(--muted); }
     .holdings-msg:empty { display: none; }
     .holdings-msg.is-error { color: var(--error-ink); font-weight: 500; }
     .holdings-msg.is-ok { color: var(--accent-ink); font-weight: 500; }
@@ -884,33 +916,32 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: var(--sp-2);
-      margin-top: var(--sp-4);
-      padding-top: var(--sp-3);
+      gap: var(--sp-1);
+      margin-top: var(--sp-2);
+      padding-top: var(--sp-2);
       border-top: 1px solid var(--border);
-      font-size: 0.74rem;
+      font-size: var(--fs-xs);
       color: var(--muted);
     }
 
     .detail-link {
       display: inline-flex;
       align-items: center;
-      gap: var(--sp-1);
       color: var(--accent-ink);
       text-decoration: none;
-      font-size: 0.76rem;
+      font-size: var(--fs-xs);
       font-weight: 500;
       min-height: 44px;
     }
     .detail-link:hover { text-decoration: underline; }
 
     .assumptions-strip {
-      margin-top: var(--sp-4);
-      padding: var(--sp-3) var(--sp-4);
+      margin-top: var(--sp-2);
+      padding: var(--sp-1) var(--sp-2);
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-panel);
-      font-size: 0.76rem;
+      font-size: var(--fs-xs);
       color: var(--muted);
     }
     .assumptions-strip summary {
@@ -921,32 +952,31 @@
       display: flex;
       align-items: center;
     }
-    .assumptions-strip ul { margin: var(--sp-2) 0 0; padding-left: var(--sp-4); }
+    .assumptions-strip ul { margin: var(--sp-1) 0 var(--sp-1); padding-left: var(--sp-3); }
 
     /* Responsive Breakpoints */
     @media (max-width: 1080px) {
       .kpi-row-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .left-stack, .right-hero { grid-column: span 12; }
+      .hero-col, .side-col { grid-column: span 12; }
       .header-stats { border-right: none; padding-right: 0; }
     }
 
     @media (max-width: 600px) {
-      .rl-page { padding: var(--sp-4) var(--sp-4) var(--sp-8); }
-      h1 { font-size: 1.35rem; }
-      .kpi-row-4 { grid-template-columns: 1fr; gap: var(--sp-3); }
-      .dash-head-right { width: 100%; flex-direction: column; align-items: stretch; gap: var(--sp-3); }
+      .rl-page { padding: var(--sp-2) var(--sp-2) var(--sp-4); }
+      .kpi-row-4 { grid-template-columns: 1fr; gap: var(--sp-2); }
+      .dash-head-right { width: 100%; flex-direction: column; align-items: stretch; gap: var(--sp-2); }
       .header-stats { justify-content: space-between; }
       .seg-group { width: 100%; }
-      .seg-btn { flex: 1; text-align: center; padding: 0 var(--sp-2); }
-      .chart-tabs { width: 100%; }
-      .chart-tab { flex: 1; padding: 0 var(--sp-2); }
-      .chart-hero-num { font-size: 1.85rem; }
-      .bar-chart-grid, .bar-labels-row { gap: var(--sp-2); }
-      .bar-val-label { font-size: 0.68rem; }
+      .seg-btn { flex: 1; text-align: center; padding: 0 var(--sp-1); }
+      .hero-col .card { padding: var(--sp-2); }
+      .scenario-pills { width: 100%; }
+      .scenario-pill { flex: 1; padding: 0 var(--sp-1); }
+      .chart-hero-num { font-size: var(--fs-lg); }
+      .bar-chart-grid, .bar-labels-row { gap: var(--sp-1); }
       .holdings-form-head { display: none; }
       .holdings-row {
         grid-template-columns: 1fr;
-        padding: var(--sp-3);
+        padding: var(--sp-2);
         background: var(--bg);
         border-radius: var(--radius-panel);
       }
@@ -961,7 +991,7 @@
 </head>
 <body data-rl-page="dashboard">
   <div class="rl-page">
-    <!-- Greeting & Quick Stats Header Row -->
+    <!-- Top Header -->
     <header class="dash-head">
       <div class="dash-title-group">
         <div class="dash-eyebrow">
@@ -1019,46 +1049,29 @@
 
     <div id="statusLine" class="status-line" aria-live="polite"></div>
 
-    <!-- ROW 1: 4 Equal-Width Compact KPI Stat Cards -->
+    <!-- ROW 1: 4 KPI Cards (総額 / 95% VaR / beta / ショック損失) -->
     <section class="kpi-row-4" aria-label="主要KPIサマリ">
-      <!-- KPI 1: Portfolio Total -->
+      <!-- KPI 1: Portfolio Total + Real-Data Sparkline -->
       <article id="cardTotal" class="card">
         <div>
           <div class="card-top">
             <h2 class="card-label">ポートフォリオ総額</h2>
-            <span class="tag tag-fact" id="totalBasisTag">合成デモ</span>
+            <span class="card-note" id="totalBasisNote">合成デモ</span>
           </div>
           <div class="kpi-big num" id="valTotalJpy">—</div>
           <div class="kpi-subline">
             <span id="totalCompText">—</span>
-            <a class="kpi-link" href="/shock">詳細 →</a>
           </div>
         </div>
-        <div class="micro-bar" id="compBar" aria-hidden="true"></div>
+        <div class="sparkline-wrap" id="totalSparkline" aria-hidden="true"></div>
       </article>
 
-      <!-- KPI 2: Shock Preset (Dashed Amber) -->
-      <article id="cardShockPreset" class="card card-assumption">
-        <div>
-          <div class="card-top">
-            <h2 class="card-label" id="shockPresetTitle">ショック（米−10%・円+5%）</h2>
-            <span class="tag tag-assump">仮定・前提</span>
-          </div>
-          <div class="kpi-big num num-zero" id="valShockPnl">—</div>
-          <div class="kpi-subline">
-            <span class="val" id="valShockRate">—</span>
-            <a class="kpi-link" href="/shock">条件 →</a>
-          </div>
-        </div>
-        <div class="micro-bar" id="shockBar" aria-hidden="true"></div>
-      </article>
-
-      <!-- KPI 3: 95% VaR & ES -->
+      <!-- KPI 2: 95% VaR & ES + Progress Bar -->
       <article id="cardVar95" class="card">
         <div>
           <div class="card-top">
             <h2 class="card-label">1日 95% VaR</h2>
-            <span class="tag tag-fact" id="tagVar95Obs">250日</span>
+            <span class="card-note" id="tagVar95Obs">250日</span>
           </div>
           <div class="kpi-big num" id="valVar95Jpy">—</div>
           <div class="kpi-subline">
@@ -1069,69 +1082,119 @@
         <div class="micro-bar" id="var95Bar" aria-hidden="true"></div>
       </article>
 
-      <!-- KPI 4: 99% VaR & ES -->
-      <article id="cardVar99" class="card">
+      <!-- KPI 3: Benchmark Beta (NASDAQ / Nikkei 225) + Progress Bar -->
+      <article id="cardBeta" class="card">
         <div>
           <div class="card-top">
-            <h2 class="card-label">1日 99% VaR（参考）</h2>
-            <span class="tag tag-warn" id="tagVar99Warn">
-              <span id="tagVar99WarnText">サンプル薄</span>
-            </span>
+            <h2 class="card-label">対指数 Beta（NASDAQ / 日経）</h2>
+            <span class="card-note" id="tagBetaBasis">共通営業日</span>
           </div>
-          <div class="kpi-big num" id="valVar99Jpy">—</div>
+          <div class="kpi-big num" id="valBetaPair">—</div>
           <div class="kpi-subline">
-            <span>ES <strong class="val" id="valEs99Jpy">—</strong></span>
-            <span class="val" id="valVar99Rate">—</span>
+            <span>NASDAQ <strong class="val" id="valBetaNasdaq">—</strong></span>
+            <span>日経225 <strong class="val" id="valBetaNikkei">—</strong></span>
           </div>
         </div>
-        <div class="micro-bar" id="var99Bar" aria-hidden="true"></div>
+        <div class="micro-bar" id="betaBar" aria-hidden="true"></div>
+      </article>
+
+      <!-- KPI 4: Shock Loss Preset (Dashed Amber) + Progress Bar -->
+      <article id="cardShockPreset" class="card card-assumption">
+        <div>
+          <div class="card-top">
+            <h2 class="card-label" id="shockPresetTitle">ショック損失（米−10%・円−5%）</h2>
+            <span class="card-note card-note-assump">仮定・前提</span>
+          </div>
+          <div class="kpi-big num num-zero" id="valShockPnl">—</div>
+          <div class="kpi-subline">
+            <span class="val" id="valShockRate">—</span>
+            <span class="card-note" id="valShockPost">—</span>
+          </div>
+        </div>
+        <div class="micro-bar" id="shockBar" aria-hidden="true"></div>
       </article>
     </section>
 
-    <!-- ROW 2: Asymmetric Split (Left stacked 2 cards / Right large hero chart card) -->
-    <main class="main-split" aria-label="詳細分析と主要チャート">
-      <div class="left-stack">
-        <!-- Left Top Card: Risk Contribution Ranking + Dark Action CTA -->
+    <!-- ROW 2: Large Hero Scenario Chart (span-8) + Small Side Action/Summary Column (span-4) -->
+    <main class="main-split" aria-label="シナリオ分析と詳細サマリ">
+      <!-- Hero Card: Large Scenario Chart with Toggle Pills (通常 / 米株-10% / 円高-5%) -->
+      <section id="cardMainChart" class="hero-col" aria-label="シナリオ別ポートフォリオ評価">
+        <div class="card" id="heroChartCard">
+          <div class="chart-head">
+            <div class="chart-title-block">
+              <h2 class="card-label" id="chartCardTitle">銘柄別 評価額・シナリオ試算</h2>
+              <div class="chart-hero-num" id="chartHeroNum">—</div>
+              <div class="chart-hero-sub" id="chartHeroSub">—</div>
+            </div>
+            <div class="scenario-pills" role="tablist" aria-label="シナリオ切替">
+              <button type="button" class="scenario-pill is-active" data-scenario="baseline" role="tab" aria-selected="true">通常</button>
+              <button type="button" class="scenario-pill" data-scenario="us_down10" role="tab" aria-selected="false">米株-10%</button>
+              <button type="button" class="scenario-pill" data-scenario="fx_down5" role="tab" aria-selected="false">円高-5%</button>
+            </div>
+          </div>
+
+          <div class="bar-chart-wrap">
+            <div class="bar-chart-stage">
+              <div class="bar-gridlines" aria-hidden="true">
+                <div class="bar-gridline"></div>
+                <div class="bar-gridline"></div>
+                <div class="bar-gridline"></div>
+                <div class="bar-gridline"></div>
+              </div>
+              <div class="bar-chart-grid" id="mainBarGrid" aria-live="polite"></div>
+            </div>
+            <div class="bar-labels-row" id="mainBarLabels"></div>
+            <div class="chart-foot">
+              <span id="chartFootNote">基準時点の銘柄別円建て評価額</span>
+              <a class="detail-link" href="/shock">カスタム条件で試算 →</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Side Column: Small Action & Summary Cards -->
+      <div class="side-col">
+        <!-- Side Card 1: Risk Contribution Top + Quick Actions -->
         <section id="cardRiskContrib" class="card" aria-label="リスク寄与度上位">
           <div>
             <div class="card-top">
-              <h2 class="card-label">リスク寄与度 上位（過去共分散）</h2>
-              <span class="tag tag-fact" id="tagPortVol">—</span>
+              <h2 class="card-label">リスク寄与度 上位</h2>
+              <span class="card-note" id="tagPortVol">—</span>
             </div>
             <div class="rc-list" id="riskContribList"></div>
           </div>
           <div class="action-row">
-            <a class="btn-outline" href="/shock#historicalVarSection">VaR・バックテスト</a>
-            <a class="btn-dark" href="/optimization">配分比較を開く →</a>
+            <a class="btn-outline" href="/shock">ショック詳細</a>
+            <a class="btn-primary" href="/optimization">配分比較</a>
           </div>
         </section>
 
-        <!-- Left Bottom Card: Benchmark Beta & Real Risk Profile -->
-        <section id="cardBeta" class="card" aria-label="対NASDAQ・日経225 beta">
+        <!-- Side Card 2: 99% VaR & Historical Risk Profile -->
+        <section id="cardVar99" class="card" aria-label="99% VaR・過去リスク指標">
           <div>
             <div class="card-top">
-              <h2 class="card-label">対指数 Beta・過去リスク特性</h2>
-              <span class="tag tag-fact" id="tagBetaBasis">過去データ</span>
+              <h2 class="card-label">99% VaR（参考）・リスク特性</h2>
+              <span class="card-note" id="tagVar99WarnText">サンプル薄</span>
             </div>
             <div class="profile-list">
               <div class="profile-row">
                 <div class="profile-name">
-                  <strong>NASDAQ総合（^IXIC）</strong>
-                  <small>円換算ベース β</small>
+                  <strong>1日 99% VaR</strong>
+                  <small id="valVar99Rate">—</small>
                 </div>
-                <span class="profile-val" id="valBetaNasdaq">—</span>
+                <span class="profile-val" id="valVar99Jpy">—</span>
               </div>
               <div class="profile-row">
                 <div class="profile-name">
-                  <strong>日経225（^N225）</strong>
-                  <small>円建てベース β</small>
+                  <strong>1日 99% ES</strong>
+                  <small>尾部平均損失</small>
                 </div>
-                <span class="profile-val" id="valBetaNikkei">—</span>
+                <span class="profile-val" id="valEs99Jpy">—</span>
               </div>
               <div class="profile-row">
                 <div class="profile-name">
-                  <strong>ポートフォリオ 1日ボラ</strong>
-                  <small>年率換算 252日基準</small>
+                  <strong>1日ボラティリティ</strong>
+                  <small>年率252日換算</small>
                 </div>
                 <span class="profile-val" id="valProfileDailyVol">—</span>
               </div>
@@ -1145,37 +1208,12 @@
             </div>
             <p class="beta-note" id="betaNote"></p>
           </div>
+          <div class="card-foot">
+            <span>過去データのみ（予測なし）</span>
+            <a class="detail-link" href="/compare">銘柄比較 →</a>
+          </div>
         </section>
       </div>
-
-      <!-- Right Hero Card: Large Clean Bar Chart (100% real data, tab switchable) -->
-      <section id="cardMainChart" class="right-hero" aria-label="主要チャート">
-        <div class="card">
-          <div>
-            <div class="chart-head">
-              <div>
-                <h2 class="card-label" id="chartCardTitle">リスク寄与度分布（銘柄別）</h2>
-                <div class="chart-hero-num" id="chartHeroNum">—</div>
-                <div class="chart-hero-sub" id="chartHeroSub">—</div>
-              </div>
-              <div class="chart-tabs" role="tablist" aria-label="チャート表示切替">
-                <button type="button" class="chart-tab is-active" data-chart-tab="contrib" role="tab" aria-selected="true">リスク寄与</button>
-                <button type="button" class="chart-tab" data-chart-tab="alloc" role="tab" aria-selected="false">資産構成</button>
-                <button type="button" class="chart-tab" data-chart-tab="var" role="tab" aria-selected="false">VaR / ES</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="bar-chart-wrap">
-            <div class="bar-chart-grid" id="mainBarGrid" aria-live="polite"></div>
-            <div class="bar-labels-row" id="mainBarLabels"></div>
-            <div class="chart-foot">
-              <span id="chartFootNote">過去の円建てリターン共分散による寄与率（実データ算出）</span>
-              <a class="detail-link" href="/compare">銘柄比較・相関を見る →</a>
-            </div>
-          </div>
-        </div>
-      </section>
     </main>
 
     <!-- ROW 3: Local Holdings Persistence (gitignored local file) -->
@@ -1183,7 +1221,7 @@
       <div>
         <div class="card-top">
           <h2 class="card-label">保有入力のローカル保存（再起動時に自動復元）</h2>
-          <span class="tag tag-fact" id="savedHoldingsBadge">ローカル保存なし</span>
+          <span class="card-note" id="savedHoldingsBadge">ローカル保存なし</span>
         </div>
         <div class="holdings-form-head" aria-hidden="true">
           <span>ティッカー（例: AAPL / 7203.T / JPY-CASH）</span>
@@ -1199,7 +1237,7 @@
             <input id="localUsdjpyInput" class="holdings-fx-input" type="number" step="0.01" min="10" max="1000" value="150.00" />
           </div>
           <div class="holdings-actions">
-            <button type="button" id="addLocalRowBtn" class="btn-outline">＋ 銘柄を追加</button>
+            <button type="button" id="addLocalRowBtn" class="btn-outline">銘柄を追加</button>
             <button type="button" id="saveHoldingsBtn" class="btn-primary">ローカル保存して反映</button>
             <button type="button" id="deleteHoldingsBtn" class="btn-danger-outline" disabled>保存済み保有を削除</button>
           </div>
@@ -1227,7 +1265,7 @@
         mode: "auto",
         tickers: "AAPL, MSFT, 7203.T, 6758.T",
         loading: false,
-        chartTab: "contrib",
+        scenarioKey: "baseline",
         lastData: null,
         savedRows: [{ symbol: "", asset_class: "us_equity", market_value_native: "" }],
         hasSavedHoldings: false,
@@ -1252,6 +1290,20 @@
           return "±0 円";
         }
         return n.toLocaleString("ja-JP") + " 円";
+      }
+
+      function fmtJpyCompact(val, signed) {
+        if (val === null || val === undefined || !Number.isFinite(Number(val))) return "—";
+        const n = Math.round(Number(val));
+        const abs = Math.abs(n);
+        const sign = signed ? (n > 0 ? "+" : (n < 0 ? "−" : "±")) : (n < 0 ? "−" : "");
+        if (abs >= 10000000) {
+          return sign + (abs / 10000).toFixed(0) + "万";
+        }
+        if (abs >= 1000000) {
+          return sign + (abs / 10000).toFixed(1) + "万";
+        }
+        return sign + abs.toLocaleString("ja-JP") + "円";
       }
 
       function fmtJpyHtml(val, signed, smallUnit) {
@@ -1300,72 +1352,103 @@
         $("marketBar").hidden = activeMode !== "market";
       }
 
-      function renderMainChart(data) {
+      function renderSparkline(points) {
+        const host = $("totalSparkline");
+        if (!Array.isArray(points) || points.length < 2) {
+          host.innerHTML = "";
+          return;
+        }
+        const nums = points.map(Number).filter(Number.isFinite);
+        if (nums.length < 2) {
+          host.innerHTML = "";
+          return;
+        }
+        const minV = Math.min(...nums);
+        const maxV = Math.max(...nums);
+        const span = Math.max(1e-9, maxV - minV);
+        const w = 220;
+        const h = 24;
+        const coords = nums.map((v, idx) => {
+          const x = (idx / (nums.length - 1)) * w;
+          const y = h - 3 - ((v - minV) / span) * (h - 6);
+          return x.toFixed(1) + "," + y.toFixed(1);
+        }).join(" ");
+        host.innerHTML =
+          '<svg class="sparkline-svg" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none">' +
+            '<polyline fill="none" stroke="#6d5ce7" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" points="' + coords + '" />' +
+          "</svg>";
+      }
+
+      function renderScenarioChart(data) {
         if (!data) return;
-        const tab = state.chartTab;
+        const scenarios = data.scenarios || {};
+        const sc = scenarios[state.scenarioKey] || scenarios.baseline;
+        const cardEl = $("heroChartCard");
         const grid = $("mainBarGrid");
         const labelsRow = $("mainBarLabels");
-        let bars = [];
+        const heroNum = $("chartHeroNum");
 
-        if (tab === "contrib") {
-          const rc = data.risk_contribution || {};
-          $("chartCardTitle").textContent = "リスク寄与度分布（銘柄別）";
-          $("chartHeroNum").innerHTML = rc.is_defined
-            ? esc(fmtPct(rc.portfolio_vol_annualized, false, 1))
-            : "—";
-          $("chartHeroSub").textContent = rc.is_defined
-            ? "年率ボラティリティ（1日換算 " + fmtJpy(rc.portfolio_vol_daily_jpy, false) + "）"
-            : "全体分散がゼロのため未定義";
-          $("chartFootNote").textContent = "過去の円建てリターン共分散による各銘柄の寄与率";
-          bars = (rc.top_holdings || []).map((h, i) => ({
-            label: String(h.symbol || "").replace(/^DEMO-/, "").replace("CASH", "現金"),
-            value: Math.max(0, Number(h.risk_contribution_share || 0) * 100),
-            display: h.risk_contribution_share === null ? "—" : fmtPct(h.risk_contribution_share, h.risk_contribution_share < 0, 1),
-            cls: i < 2 ? "" : "is-soft",
-          }));
-        } else if (tab === "alloc") {
-          const pf = data.portfolio || {};
-          $("chartCardTitle").textContent = "資産区分別 評価額（円）";
-          $("chartHeroNum").innerHTML = fmtJpyHtml(pf.total_base_value_jpy, false, false);
-          $("chartHeroSub").textContent = "基準評価総額（" + (pf.holding_count || 0) + " 銘柄）";
-          $("chartFootNote").textContent = "米国株は基準 USD/JPY で円換算した構成額";
-          bars = (pf.asset_classes || []).map((a, i) => ({
-            label: a.label,
-            value: Math.max(0, Number(a.value_jpy || 0)),
-            display: Math.round(a.value_jpy || 0).toLocaleString("ja-JP") + "円",
-            cls: i === 0 ? "" : "is-soft",
-          }));
-        } else {
-          const v95 = data.var_es_95 || {};
-          const v99 = data.var_es_99 || {};
-          $("chartCardTitle").textContent = "1日ヒストリカル VaR・ES 比較";
-          $("chartHeroNum").innerHTML = fmtJpyHtml(v95.es_jpy, false, false);
-          $("chartHeroSub").textContent = "1日 95% ES（最悪5%水準の尾部平均損失）";
-          $("chartFootNote").textContent = "損失額を正で表示。99%水準は尾部観測数が少ない参考値";
-          bars = [
-            { label: "95% VaR", value: Number(v95.var_jpy || 0), display: Math.round(v95.var_jpy || 0).toLocaleString("ja-JP") + "円", cls: "is-soft" },
-            { label: "95% ES", value: Number(v95.es_jpy || 0), display: Math.round(v95.es_jpy || 0).toLocaleString("ja-JP") + "円", cls: "" },
-            { label: "99% VaR", value: Number(v99.var_jpy || 0), display: Math.round(v99.var_jpy || 0).toLocaleString("ja-JP") + "円", cls: "is-soft" },
-            { label: "99% ES", value: Number(v99.es_jpy || 0), display: Math.round(v99.es_jpy || 0).toLocaleString("ja-JP") + "円", cls: "is-amber" },
-          ];
+        if (!sc) {
+          grid.innerHTML = "";
+          labelsRow.innerHTML = "";
+          return;
         }
 
-        const maxVal = Math.max(1e-9, ...bars.map((b) => b.value));
-        const colTpl = "repeat(" + Math.max(1, bars.length) + ", minmax(0, 1fr))";
+        const isAssump = Boolean(sc.is_assumption);
+        cardEl.classList.toggle("card-assumption", isAssump);
+
+        const sum = sc.summary || {};
+        if (!isAssump) {
+          $("chartCardTitle").textContent = "銘柄別 評価額（通常・基準時点）";
+          heroNum.innerHTML = fmtJpyHtml(sum.total_base_value_jpy, false, false);
+          heroNum.className = "chart-hero-num";
+          $("chartHeroSub").textContent =
+            "基準評価総額 · " + (sc.holdings ? sc.holdings.length : 0) + " 銘柄（実線：基準値）";
+          $("chartFootNote").textContent = "基準 USD/JPY による各銘柄の円建て評価額";
+        } else {
+          $("chartCardTitle").textContent = "シナリオ試算：" + sc.label + "（仮定・前提）";
+          heroNum.innerHTML = fmtJpyHtml(sum.total_pnl_jpy, true, false);
+          heroNum.className = "chart-hero-num " + signClass(sum.total_pnl_jpy);
+          $("chartHeroSub").textContent =
+            "変化率 " + fmtPct(sum.total_return_jpy, true, 2) +
+            " · 想定評価額 " + fmtJpy(sum.total_post_shock_value_jpy, false) +
+            "（仮定シナリオ）";
+          $("chartFootNote").textContent = "各銘柄の想定ショック後評価額と損益変化（仮定・前提）";
+        }
+
+        const holdings = sc.holdings || [];
+        const maxVal = Math.max(
+          1e-9,
+          ...holdings.map((h) => Math.max(Number(h.base_value_jpy || 0), Number(h.post_shock_value_jpy || 0)))
+        );
+        const colTpl = "repeat(" + Math.max(1, holdings.length) + ", minmax(0, 1fr))";
         grid.style.gridTemplateColumns = colTpl;
         labelsRow.style.gridTemplateColumns = colTpl;
 
-        grid.innerHTML = bars.map((b) => {
-          const pctH = Math.max(2, (b.value / maxVal) * 82);
+        grid.innerHTML = holdings.map((h) => {
+          const val = isAssump ? Number(h.post_shock_value_jpy || 0) : Number(h.base_value_jpy || 0);
+          const pnl = Number(h.total_pnl_jpy || 0);
+          const pctH = Math.max(2, (val / maxVal) * 76);
+          const isAffected = isAssump && Math.abs(pnl) > 1e-6;
+          const barCls = isAssump ? (isAffected ? "" : "is-soft") : (h.asset_class === "jpy_cash" ? "is-soft" : "");
+          const deltaHtml = isAssump
+            ? '<div class="bar-delta-label ' + signClass(pnl) + '">' + esc(fmtJpyCompact(pnl, true)) + "</div>"
+            : "";
           return (
             '<div class="bar-col">' +
-              '<div class="bar-val-label">' + esc(b.display) + "</div>" +
-              '<div class="bar-rect ' + b.cls + '" style="height:' + pctH.toFixed(1) + '%"></div>' +
+              deltaHtml +
+              '<div class="bar-val-label">' + esc(fmtJpyCompact(val, false)) + "</div>" +
+              '<div class="bar-rect ' + barCls + '" style="height:' + pctH.toFixed(1) + '%"></div>' +
             "</div>"
           );
         }).join("");
 
-        labelsRow.innerHTML = bars.map((b) => '<div class="bar-x-label">' + esc(b.label) + "</div>").join("");
+        labelsRow.innerHTML = holdings.map((h) => {
+          const dispName = h.name && h.name !== h.symbol
+            ? h.name
+            : String(h.symbol || "").replace(/^DEMO-/, "");
+          return '<div class="bar-x-label" title="' + esc(h.name || h.symbol) + '">' + esc(dispName) + "</div>";
+        }).join("");
       }
 
       function renderDashboard(data) {
@@ -1374,7 +1457,7 @@
         state.mode = data.view_mode;
         setModeUi(data.view_mode, Boolean(data.has_local_holdings));
 
-        // Permanent mode badge (text only, no pictograms)
+        // Permanent mode badge (text only, no emoji)
         const badge = $("modeBadge");
         badge.className = "mode-pill is-" + data.view_mode;
         $("modeBadgeText").textContent = data.mode_badge;
@@ -1395,8 +1478,8 @@
         $("hdrCount").textContent = (pf.holding_count || 0) + " 銘柄";
         $("hdrVol").textContent = rc.is_defined ? fmtPct(rc.portfolio_vol_annualized, false, 1) : "—";
 
-        // KPI 1: Portfolio Total
-        $("totalBasisTag").textContent = data.is_real_holdings ? "実保有" : (data.is_demo ? "合成デモ" : "仮想100万");
+        // KPI 1: Portfolio Total + Sparkline
+        $("totalBasisNote").textContent = data.is_real_holdings ? "実保有" : (data.is_demo ? "合成デモ" : "仮想100万");
         $("valTotalJpy").innerHTML = fmtJpyHtml(pf.total_base_value_jpy, false, false);
         const acShort = { us_equity: "米", jp_equity: "日", jpy_cash: "現金" };
         const acSummary = (pf.asset_classes || [])
@@ -1404,30 +1487,9 @@
           .map((a) => (acShort[a.asset_class] || a.label) + Math.round(a.share * 100) + "%")
           .join(" · ");
         $("totalCompText").textContent = acSummary || "—";
-        const segCls = { us_equity: "micro-seg-primary", jp_equity: "micro-seg-mid", jpy_cash: "micro-seg-soft" };
-        $("compBar").innerHTML = (pf.asset_classes || [])
-          .filter((a) => a.share > 0)
-          .map((a) => '<span class="' + segCls[a.asset_class] + '" style="width:' + (a.share * 100).toFixed(1) + '%"></span>')
-          .join("");
+        renderSparkline(data.sparkline);
 
-        // KPI 2: Shock Preset
-        const sp = data.shock_preset;
-        const ss = sp.summary;
-        $("shockPresetTitle").textContent = "ショック試算";
-        const pnlEl = $("valShockPnl");
-        pnlEl.innerHTML = fmtJpyHtml(ss.total_pnl_jpy, true, false);
-        pnlEl.className = "kpi-big num " + signClass(ss.total_pnl_jpy);
-        const rateEl = $("valShockRate");
-        rateEl.textContent = fmtPct(ss.total_return_jpy, true, 2) + "（米−10%/円−5%）";
-        rateEl.className = "val " + signClass(ss.total_return_jpy);
-        const eqAbs = Math.abs(ss.total_local_equity_pnl_jpy || 0);
-        const fxAbs = Math.abs((ss.total_fx_pnl_jpy || 0) + (ss.total_cross_term_pnl_jpy || 0));
-        const sTot = Math.max(1, eqAbs + fxAbs);
-        $("shockBar").innerHTML =
-          '<span class="micro-seg-loss" style="width:' + ((eqAbs / sTot) * 100).toFixed(1) + '%"></span>' +
-          '<span class="micro-seg-amber" style="width:' + ((fxAbs / sTot) * 100).toFixed(1) + '%"></span>';
-
-        // KPI 3: 95% VaR & ES
+        // KPI 2: 95% VaR & ES
         const v95 = data.var_es_95;
         $("tagVar95Obs").textContent = v95.n_observations + "日";
         $("valVar95Jpy").innerHTML = fmtJpyHtml(v95.var_jpy, false, false);
@@ -1438,21 +1500,41 @@
           '<span class="micro-seg-primary" style="width:' + v95Ratio.toFixed(1) + '%"></span>' +
           '<span class="micro-seg-soft" style="width:' + (100 - v95Ratio).toFixed(1) + '%"></span>';
 
-        // KPI 4: 99% VaR & ES
-        const v99 = data.var_es_99;
-        $("tagVar99WarnText").textContent = v99.is_thin_sample
-          ? "尾部" + Number(v99.tail_obs_count).toFixed(1) + "件"
-          : v99.n_observations + "日";
-        $("valVar99Jpy").innerHTML = fmtJpyHtml(v99.var_jpy, false, false);
-        $("valEs99Jpy").textContent = fmtJpy(v99.es_jpy, false);
-        $("valVar99Rate").textContent = fmtPct(v99.var_rate, false, 2);
-        const v99Ratio = v99.es_jpy > 0 ? Math.min(100, (v99.var_jpy / v99.es_jpy) * 100) : 0;
-        $("var99Bar").innerHTML =
-          '<span class="micro-seg-dark" style="width:' + v99Ratio.toFixed(1) + '%"></span>' +
-          '<span class="micro-seg-soft" style="width:' + (100 - v99Ratio).toFixed(1) + '%"></span>';
+        // KPI 3: Benchmark Beta (NASDAQ / Nikkei 225)
+        const bb = data.benchmark_beta || {};
+        $("tagBetaBasis").textContent = bb.is_available ? "共通営業日" : "オフライン";
+        $("valBetaPair").textContent = bb.is_available
+          ? fmtBeta(bb.nasdaq_beta) + " / " + fmtBeta(bb.nikkei_beta)
+          : "—";
+        $("valBetaNasdaq").textContent = fmtBeta(bb.nasdaq_beta);
+        $("valBetaNikkei").textContent = fmtBeta(bb.nikkei_beta);
+        $("betaNote").textContent = bb.note || "";
+        const betaBarW = bb.is_available && Number.isFinite(Number(bb.nasdaq_beta))
+          ? Math.max(4, Math.min(100, (Math.abs(Number(bb.nasdaq_beta)) / 1.5) * 100))
+          : 0;
+        $("betaBar").innerHTML =
+          '<span class="micro-seg-primary" style="width:' + betaBarW.toFixed(1) + '%"></span>';
 
-        // Left Top Card: Risk Contribution List
-        $("tagPortVol").textContent = rc.is_defined ? "年率ボラ " + fmtPct(rc.portfolio_vol_annualized, false, 1) : "分散ゼロ";
+        // KPI 4: Shock Loss Preset (Dashed Amber)
+        const sp = data.shock_preset;
+        const ss = sp.summary;
+        $("shockPresetTitle").textContent = "ショック損失（米−10%・円−5%）";
+        const pnlEl = $("valShockPnl");
+        pnlEl.innerHTML = fmtJpyHtml(ss.total_pnl_jpy, true, false);
+        pnlEl.className = "kpi-big num " + signClass(ss.total_pnl_jpy);
+        const rateEl = $("valShockRate");
+        rateEl.textContent = fmtPct(ss.total_return_jpy, true, 2);
+        rateEl.className = "val " + signClass(ss.total_return_jpy);
+        $("valShockPost").textContent = "後 " + fmtJpyCompact(ss.total_post_shock_value_jpy, false);
+        const eqAbs = Math.abs(ss.total_local_equity_pnl_jpy || 0);
+        const fxAbs = Math.abs((ss.total_fx_pnl_jpy || 0) + (ss.total_cross_term_pnl_jpy || 0));
+        const sTot = Math.max(1, eqAbs + fxAbs);
+        $("shockBar").innerHTML =
+          '<span class="micro-seg-loss" style="width:' + ((eqAbs / sTot) * 100).toFixed(1) + '%"></span>' +
+          '<span class="micro-seg-amber" style="width:' + ((fxAbs / sTot) * 100).toFixed(1) + '%"></span>';
+
+        // Side Card 1: Risk Contribution Top
+        $("tagPortVol").textContent = rc.is_defined ? "年率 " + fmtPct(rc.portfolio_vol_annualized, false, 1) : "分散ゼロ";
         const top = (rc.top_holdings || []).slice(0, 5);
         if (!rc.is_defined) {
           $("riskContribList").innerHTML = '<div class="beta-note">' + esc(rc.undefined_reason || "全体分散がゼロのため未定義です。") + "</div>";
@@ -1461,9 +1543,12 @@
             const share = h.risk_contribution_share;
             const barW = share !== null ? Math.max(0, Math.min(100, share * 100)) : 0;
             const shareStr = share === null ? "未定義" : fmtPct(share, share < 0, 1);
+            const metaHtml = (h.name && h.name !== h.symbol)
+              ? '<span class="rc-item-meta">' + esc(h.symbol) + "</span>"
+              : "";
             return (
               '<div class="rc-item">' +
-                '<div class="rc-item-name">' + esc(h.name) + ' <span class="rc-item-meta">' + esc(h.symbol) + "</span></div>" +
+                '<div class="rc-item-name" title="' + esc(h.name) + '">' + esc(h.name) + metaHtml + "</div>" +
                 '<div class="rc-item-share">' + esc(shareStr) + "</div>" +
                 '<div class="rc-item-bar"><div class="rc-item-fill" style="width:' + barW.toFixed(1) + '%"></div></div>' +
               "</div>"
@@ -1471,12 +1556,14 @@
           }).join("");
         }
 
-        // Left Bottom Card: Beta & Risk Profile
-        const bb = data.benchmark_beta || {};
-        $("tagBetaBasis").textContent = bb.is_available ? "共通営業日" : "未取得";
-        $("valBetaNasdaq").textContent = fmtBeta(bb.nasdaq_beta);
-        $("valBetaNikkei").textContent = fmtBeta(bb.nikkei_beta);
-        $("betaNote").textContent = bb.note || "";
+        // Side Card 2: 99% VaR & Historical Risk Profile
+        const v99 = data.var_es_99;
+        $("tagVar99WarnText").textContent = v99.is_thin_sample
+          ? "尾部 " + Number(v99.tail_obs_count).toFixed(1) + " 件"
+          : v99.n_observations + "日";
+        $("valVar99Jpy").innerHTML = fmtJpyHtml(v99.var_jpy, false, true);
+        $("valEs99Jpy").innerHTML = fmtJpyHtml(v99.es_jpy, false, true);
+        $("valVar99Rate").textContent = "総額比 " + fmtPct(v99.var_rate, false, 2);
 
         $("valProfileDailyVol").innerHTML = rc.is_defined ? fmtJpyHtml(rc.portfolio_vol_daily_jpy, false, true) : "—";
         const mdd = data.max_drawdown || {};
@@ -1486,8 +1573,8 @@
         $("valProfileMddSpan").textContent =
           (mdd.full_peak_date && mdd.full_trough_date) ? mdd.full_peak_date + " → " + mdd.full_trough_date : "—";
 
-        // Right Hero Chart
-        renderMainChart(data);
+        // Hero Scenario Chart
+        renderScenarioChart(data);
 
         // Assumptions details
         $("metaHistoryLine").textContent =
@@ -1500,15 +1587,15 @@
         $("assumptionsList").innerHTML = allNotes.map((line) => "<li>" + esc(line) + "</li>").join("");
       }
 
-      document.querySelectorAll(".chart-tab").forEach((btn) => {
+      document.querySelectorAll(".scenario-pill").forEach((btn) => {
         btn.addEventListener("click", () => {
-          state.chartTab = btn.dataset.chartTab;
-          document.querySelectorAll(".chart-tab").forEach((b) => {
+          state.scenarioKey = btn.dataset.scenario;
+          document.querySelectorAll(".scenario-pill").forEach((b) => {
             const act = b === btn;
             b.classList.toggle("is-active", act);
             b.setAttribute("aria-selected", act ? "true" : "false");
           });
-          renderMainChart(state.lastData);
+          renderScenarioChart(state.lastData);
         });
       });
 

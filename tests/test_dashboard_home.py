@@ -194,6 +194,11 @@ def test_dashboard_server_loopback_guard_and_http_endpoints() -> None:
             demo_data = json.loads(resp.read().decode("utf-8"))
         assert demo_data["portfolio"]["total_base_value_jpy"] == pytest.approx(1_200_000.0)
         assert demo_data["shock_preset"]["summary"]["total_pnl_jpy"] == pytest.approx(-87_000.0)
+        assert demo_data["scenarios"]["baseline"]["summary"]["total_pnl_jpy"] == pytest.approx(0.0)
+        assert demo_data["scenarios"]["us_down10"]["summary"]["total_pnl_jpy"] == pytest.approx(-60_000.0)
+        assert demo_data["scenarios"]["fx_down5"]["summary"]["total_pnl_jpy"] == pytest.approx(-30_000.0)
+        assert len(demo_data["sparkline"]) == 24
+        assert demo_data["sparkline"][-1] == pytest.approx(1_200_000.0, abs=1.0)
 
         # Market JSON API
         with urllib.request.urlopen(

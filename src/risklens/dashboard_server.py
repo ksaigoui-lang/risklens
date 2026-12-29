@@ -293,6 +293,75 @@ def _format_top_risk_contributors(hist_dict: dict[str, Any], limit: int = 5) -> 
     return holdings[:limit]
 
 
+def _build_scenario_cards(
+    holdings: Sequence[HoldingInput],
+    usdjpy: Optional[float],
+    data_mode: DataMode,
+    as_of: str,
+) -> dict[str, dict[str, Any]]:
+    """Compute baseline / US -10% / FX -5% scenario views using existing `calculate_shock`."""
+    specs = (
+        ("baseline", "通常", 0.0, 0.0, 0.0, False),
+        ("us_down10", "米株-10%", -0.10, 0.0, 0.0, True),
+        ("fx_down5", "円高-5%", 0.0, 0.0, -0.05, True),
+    )
+    out: dict[str, dict[str, Any]] = {}
+    for key, label, us_s, jp_s, fx_s, is_assumption in specs:
+        res = calculate_shock(
+            holdings=holdings,
+            scenario=ShockScenario(
+                us_equity_shock=us_s,
+                jp_equity_shock=jp_s,
+                fx_shock=fx_s,
+                label=label,
+            ),
+            usdjpy=usdjpy,
+            data_mode=data_mode,
+            valuation_as_of=as_of,
+        )
+        d = result_to_dict(res)
+        out[key] = {
+            "id": key,
+            "label": label,
+            "is_assumption": is_assumption,
+            "summary": d["summary"],
+            "holdings": [
+                {
+                    "symbol": h["symbol"],
+                    "name": h["name"],
+                    "asset_class": h["asset_class"],
+                    "base_value_jpy": h["base_value_jpy"],
+                    "post_shock_value_jpy": h["post_shock_value_jpy"],
+                    "total_pnl_jpy": h["total_pnl_jpy"],
+                    "total_return_jpy": h["total_return_jpy"],
+                }
+                for h in d["holdings"]
+            ],
+        }
+    return out
+
+
+def _build_wealth_sparkline(
+    portfolio_returns: pd.Series,
+    base_jpy: float,
+    points: int = 24,
+) -> list[float]:
+    """Sample cumulative historical wealth trajectory ending at current `base_jpy`."""
+    clean = portfolio_returns.dropna()
+    if len(clean) == 0 or base_jpy <= 0.0:
+        return [round(float(base_jpy), 2)] * points
+    wealth = (1.0 + clean).cumprod()
+    end_val = float(wealth.iloc[-1])
+    if end_val <= 0.0:
+        return [round(float(base_jpy), 2)] * points
+    scaled = (wealth / end_val) * float(base_jpy)
+    n = len(scaled)
+    if n <= points:
+        return [round(float(v), 2) for v in scaled.tolist()]
+    idxs = [int(round(i * (n - 1) / (points - 1))) for i in range(points)]
+    return [round(float(scaled.iloc[idx]), 2) for idx in idxs]
+
+
 def build_dashboard_payload(
     *,
     mode: str = "demo",
@@ -350,6 +419,11 @@ def build_dashboard_payload(
 
         shock_dict = result_to_dict(shock_res)
         benchmark_beta = _compute_demo_benchmark_beta()
+        scenarios = _build_scenario_cards(holdings, usdjpy, DataMode.DEMO, as_of)
+        sparkline = _build_wealth_sparkline(
+            hist_report.panel.portfolio_returns,
+            float(shock_dict["summary"]["total_base_value_jpy"]),
+        )
 
         return {
             "view_mode": "demo",
@@ -368,6 +442,8 @@ def build_dashboard_payload(
                 "asset_classes": _compute_asset_class_summary(shock_dict),
                 "holdings": shock_dict["holdings"],
             },
+            "sparkline": sparkline,
+            "scenarios": scenarios,
             "var_es_95": hist_dict["var_es_95"],
             "var_es_99": hist_dict["var_es_99"],
             "max_drawdown": hist_dict["max_drawdown"],
@@ -465,6 +541,11 @@ def build_dashboard_payload(
             bench_series,
             fx,
         )
+        scenarios = _build_scenario_cards(holdings_list, spot, DataMode.LOCAL, as_of_label)
+        sparkline = _build_wealth_sparkline(
+            hist_report.panel.portfolio_returns,
+            float(shock_dict["summary"]["total_base_value_jpy"]),
+        )
 
         return {
             "view_mode": "market",
@@ -483,6 +564,8 @@ def build_dashboard_payload(
                 "asset_classes": _compute_asset_class_summary(shock_dict),
                 "holdings": shock_dict["holdings"],
             },
+            "sparkline": sparkline,
+            "scenarios": scenarios,
             "var_es_95": hist_dict["var_es_95"],
             "var_es_99": hist_dict["var_es_99"],
             "max_drawdown": hist_dict["max_drawdown"],
@@ -554,6 +637,16 @@ def build_dashboard_payload(
         item["portfolio_beta"] = betas.get(item["symbol"])
 
     shock_dict = result_to_dict(shock_res)
+    scenarios = _build_scenario_cards(
+        snap.holdings,
+        local_bundle.effective_usdjpy,
+        DataMode.LOCAL,
+        local_bundle.effective_as_of,
+    )
+    sparkline = _build_wealth_sparkline(
+        hist_report.panel.portfolio_returns,
+        float(shock_dict["summary"]["total_base_value_jpy"]),
+    )
     benchmark_beta = {
         "is_available": False,
         "basis": "local_offline_privacy",
@@ -588,6 +681,8 @@ def build_dashboard_payload(
             "asset_classes": _compute_asset_class_summary(shock_dict),
             "holdings": shock_dict["holdings"],
         },
+        "sparkline": sparkline,
+        "scenarios": scenarios,
         "var_es_95": hist_dict["var_es_95"],
         "var_es_99": hist_dict["var_es_99"],
         "max_drawdown": hist_dict["max_drawdown"],
