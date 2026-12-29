@@ -420,6 +420,104 @@
     .num-zero { color: var(--neutral-num); }
 
     /* ========================================================================
+     * TOP STRIP: Market Index Strip (NASDAQ / S&P 500 / 日経平均 / TOPIX, daily close)
+     * ======================================================================== */
+    .index-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--sp-2);
+      margin-bottom: var(--sp-2);
+    }
+
+    .index-cell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      padding: var(--sp-2);
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: var(--sp-1);
+      min-width: 0;
+    }
+
+    .index-cell-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--sp-1);
+    }
+
+    .index-name {
+      font-size: var(--fs-xs);
+      font-weight: 500;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .index-chg {
+      font-family: var(--font-num);
+      font-size: var(--fs-xs);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums lining-nums;
+      white-space: nowrap;
+    }
+
+    .index-price-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--sp-1);
+    }
+
+    .index-price {
+      font-family: var(--font-num);
+      font-size: var(--fs-md);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.2;
+      color: var(--text);
+      font-variant-numeric: tabular-nums lining-nums;
+      white-space: nowrap;
+    }
+
+    .index-unavail {
+      font-size: var(--fs-sm);
+      font-weight: 500;
+      color: var(--muted);
+      line-height: 1.2;
+    }
+
+    .index-date {
+      font-size: var(--fs-xs);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .index-spark {
+      height: 24px;
+      width: 100%;
+      display: flex;
+      align-items: center;
+    }
+
+    .index-spark svg {
+      width: 100%;
+      height: 24px;
+      display: block;
+      overflow: visible;
+    }
+
+    .index-spark-empty {
+      font-size: var(--fs-xs);
+      color: var(--muted);
+    }
+
+    /* ========================================================================
      * ROW 1A: Hero Portfolio Total Card (Image 2 Total Spend rhythm + bold geometric numerals)
      * ======================================================================== */
     .total-hero-card {
@@ -1033,12 +1131,15 @@
 
     /* Responsive Breakpoints */
     @media (max-width: 1080px) {
+      .index-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .kpi-row-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .hero-col, .side-col { grid-column: span 12; }
     }
 
     @media (max-width: 600px) {
       .rl-page { padding: var(--sp-2) var(--sp-2) var(--sp-4); }
+      .index-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-1); }
+      .index-cell { padding: var(--sp-1) var(--sp-2); }
       .total-hero-card { padding: var(--sp-2); }
       .total-hero-num { font-size: var(--fs-lg); }
       .kpi-row-3 { grid-template-columns: 1fr; gap: var(--sp-2); }
@@ -1110,6 +1211,14 @@
     </div>
 
     <div id="statusLine" class="status-line" aria-live="polite"></div>
+
+    <!-- TOP STRIP: Market Index Strip (NASDAQ / S&P 500 / 日経平均 / TOPIX, daily close) -->
+    <section id="marketIndexStrip" class="index-strip" aria-label="主要市場指数（日次終値）">
+      <div class="index-cell"><div class="index-cell-head"><span class="index-name">NASDAQ</span><span class="index-chg num-zero">—</span></div><div class="index-unavail">読込中…</div></div>
+      <div class="index-cell"><div class="index-cell-head"><span class="index-name">S&amp;P 500</span><span class="index-chg num-zero">—</span></div><div class="index-unavail">読込中…</div></div>
+      <div class="index-cell"><div class="index-cell-head"><span class="index-name">日経平均</span><span class="index-chg num-zero">—</span></div><div class="index-unavail">読込中…</div></div>
+      <div class="index-cell"><div class="index-cell-head"><span class="index-name">TOPIX</span><span class="index-chg num-zero">—</span></div><div class="index-unavail">読込中…</div></div>
+    </section>
 
     <!-- ROW 1A: Hero Portfolio Total Card (Image 2 Total Spend rhythm + bold geometric numerals) -->
     <section id="cardTotal" class="card total-hero-card" aria-label="ポートフォリオ総額">
@@ -1857,9 +1966,91 @@
         }
       });
 
+      function buildIndexSparkSvg(points) {
+        if (!Array.isArray(points) || points.length < 2) return "";
+        const nums = points.map(Number).filter(Number.isFinite);
+        if (nums.length < 2) return "";
+        const minV = Math.min(...nums);
+        const maxV = Math.max(...nums);
+        const span = Math.max(1e-9, maxV - minV);
+        const w = 180;
+        const h = 24;
+        const coords = nums.map((v, idx) => {
+          const x = (idx / (nums.length - 1)) * w;
+          const y = h - 3 - ((v - minV) / span) * (h - 6);
+          return x.toFixed(1) + "," + y.toFixed(1);
+        }).join(" ");
+        return (
+          '<svg viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none">' +
+            '<polyline fill="none" stroke="#6d5ce7" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" points="' + coords + '" />' +
+          "</svg>"
+        );
+      }
+
+      function renderMarketIndexStrip(payload) {
+        const host = $("marketIndexStrip");
+        const list = (payload && Array.isArray(payload.indices)) ? payload.indices : [];
+        if (!list.length) return;
+        host.innerHTML = list.map((item) => {
+          if (!item.available || item.last_close === null || item.last_close === undefined) {
+            return (
+              '<article class="index-cell" data-index-key="' + esc(item.key) + '">' +
+                '<div class="index-cell-head">' +
+                  '<span class="index-name">' + esc(item.label) + "</span>" +
+                  '<span class="index-chg num-zero">—</span>' +
+                "</div>" +
+                '<div class="index-price-row">' +
+                  '<span class="index-unavail">' + esc(item.status_label || "取得不可") + "</span>" +
+                "</div>" +
+                '<div class="index-spark"><span class="index-spark-empty">日次終値未取得</span></div>' +
+              "</article>"
+            );
+          }
+          const closeStr = Number(item.last_close).toLocaleString("en-US", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          });
+          const chgStr = fmtPct(item.change_pct, true, 2);
+          const chgCls = signClass(item.change_pct);
+          const dateShort = item.as_of ? String(item.as_of).slice(5).replace("-", "/") + " 終値" : "日次終値";
+          return (
+            '<article class="index-cell" data-index-key="' + esc(item.key) + '">' +
+              '<div class="index-cell-head">' +
+                '<span class="index-name">' + esc(item.label) + "</span>" +
+                '<span class="index-chg ' + chgCls + '">' + esc(chgStr) + "</span>" +
+              "</div>" +
+              '<div class="index-price-row">' +
+                '<span class="index-price">' + esc(closeStr) + "</span>" +
+                '<span class="index-date">' + esc(dateShort) + "</span>" +
+              "</div>" +
+              '<div class="index-spark" aria-hidden="true">' + buildIndexSparkSvg(item.sparkline) + "</div>" +
+            "</article>"
+          );
+        }).join("");
+      }
+
+      async function loadMarketIndices() {
+        try {
+          const resp = await fetch("/api/market-indices");
+          if (!resp.ok) throw new Error("fetch failed");
+          const body = await resp.json();
+          renderMarketIndexStrip(body);
+        } catch (_err) {
+          renderMarketIndexStrip({
+            indices: [
+              { key: "nasdaq", label: "NASDAQ", available: false, status_label: "取得不可" },
+              { key: "sp500", label: "S&P 500", available: false, status_label: "取得不可" },
+              { key: "nikkei", label: "日経平均", available: false, status_label: "取得不可" },
+              { key: "topix", label: "TOPIX", available: false, status_label: "取得不可" },
+            ],
+          });
+        }
+      }
+
       window.__risklensReloadDashboard = loadDashboard;
       renderLocalHoldingsRows();
       loadSavedHoldingsMeta();
+      loadMarketIndices();
       loadDashboard("auto");
     })();
   </script>

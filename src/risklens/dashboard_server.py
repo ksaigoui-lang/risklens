@@ -10,8 +10,10 @@ Design constraints:
 
 from __future__ import annotations
 
+from datetime import date, timedelta
 import json
 import threading
+import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -49,7 +51,7 @@ from risklens.optimization_app import (
     report as optimization_report,
 )
 from risklens.portfolio_chart import portfolio_data
-from risklens.prices import PriceError, PriceSource, load_prices
+from risklens.prices import PriceError, PriceSource, YahooSource, load_prices
 from risklens.report_export import (
     compute_holding_portfolio_betas,
     render_optimization_report_markdown,
@@ -86,6 +88,14 @@ STATIC_ASSET_ALLOWLIST: dict[str, tuple[str, str]] = {
 MAX_REQUEST_BYTES = 1_048_576
 DEFAULT_SHOCK_PRESET_ID = "us_down10_fx_down5"
 MARKET_WINDOW_DAYS = 250
+MARKET_INDEX_STRIP_SPECS: tuple[tuple[str, str, str, str], ...] = (
+    ("nasdaq", "^IXIC", "NASDAQ", "pt"),
+    ("sp500", "^GSPC", "S&P 500", "pt"),
+    ("nikkei", "^N225", "日経平均", "円"),
+    ("topix", "^TOPX", "TOPIX", "pt"),
+)
+MARKET_INDEX_SPARKLINE_DAYS = 30
+MARKET_INDEX_CACHE_TTL_SEC = 900.0
 
 
 def _inject_unified_shell(html: str, nav_key: str) -> str:
@@ -703,6 +713,73 @@ def build_dashboard_payload(
     }
 
 
+def build_market_index_strip(
+    source: Optional[PriceSource] = None,
+    *,
+    start: Optional[str] = None,
+    end: Optional[str] = None,
+) -> dict[str, Any]:
+    """Fetch daily-close market index strip (NASDAQ, S&P 500, Nikkei 225, TOPIX) via existing `load_prices`.
+
+    Never fills missing indices with 0 or estimated values; unavailable indices return `available: False`.
+    """
+    price_source: PriceSource = source if source is not None else YahooSource()
+    today = date.today()
+    req_start = start or (today - timedelta(days=75)).isoformat()
+    req_end = end or (today + timedelta(days=1)).isoformat()
+
+    items: list[dict[str, Any]] = []
+    for key, symbol, label, unit in MARKET_INDEX_STRIP_SPECS:
+        try:
+            series_map, _ = load_prices(price_source, [symbol], req_start, req_end, include_fx=False)
+            valid = series_map[symbol].dropna()
+            if len(valid) < 2:
+                raise PriceError("at least 2 daily closes required")
+            last_close = float(valid.iloc[-1])
+            prev_close = float(valid.iloc[-2])
+            if prev_close <= 0.0:
+                raise PriceError("non-positive previous close")
+            change_pct = (last_close - prev_close) / prev_close
+            spark = [round(float(v), 4) for v in valid.tail(MARKET_INDEX_SPARKLINE_DAYS).tolist()]
+            as_of = pd.Timestamp(valid.index[-1]).strftime("%Y-%m-%d")
+            items.append(
+                {
+                    "key": key,
+                    "symbol": symbol,
+                    "label": label,
+                    "unit": unit,
+                    "available": True,
+                    "last_close": round(last_close, 2),
+                    "change_pct": float(change_pct),
+                    "as_of": as_of,
+                    "sparkline": spark,
+                    "status_label": None,
+                }
+            )
+        except Exception:
+            items.append(
+                {
+                    "key": key,
+                    "symbol": symbol,
+                    "label": label,
+                    "unit": unit,
+                    "available": False,
+                    "last_close": None,
+                    "change_pct": None,
+                    "as_of": None,
+                    "sparkline": [],
+                    "status_label": "取得不可",
+                }
+            )
+
+    return {
+        "basis": "daily_close",
+        "basis_label": "日次終値ベース（リアルタイムではありません）",
+        "sparkline_days": MARKET_INDEX_SPARKLINE_DAYS,
+        "indices": items,
+    }
+
+
 class DashboardRequestHandler(BaseHTTPRequestHandler):
     """Loopback-only HTTP handler for the unified RiskLens dashboard."""
 
@@ -744,6 +821,27 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
     @property
     def _rf_fetcher(self) -> Any:
         return getattr(self.server, "rf_fetcher", None)
+
+    @property
+    def _index_source(self) -> Optional[PriceSource]:
+        return getattr(self.server, "index_source", None)
+
+    def _get_market_index_strip_payload(self) -> dict[str, Any]:
+        injected = self._index_source
+        if injected is not None:
+            return build_market_index_strip(injected)
+        lock = getattr(self.server, "state_lock", None)
+        now = time.monotonic()
+        if lock is not None:
+            with lock:
+                cached = getattr(self.server, "_index_strip_cache", None)
+                if cached is not None and (now - cached[0]) < MARKET_INDEX_CACHE_TTL_SEC:
+                    return cached[1]
+        payload = build_market_index_strip(YahooSource())
+        if lock is not None:
+            with lock:
+                self.server._index_strip_cache = (now, payload)  # type: ignore[attr-defined]
+        return payload
 
     def _is_allowed_host_header(self) -> bool:
         host_header = (self.headers.get("Host") or "").strip().lower()
@@ -873,6 +971,10 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                     local_bundle=self._local_bundle,
                 )
                 self._send_json(HTTPStatus.OK, payload)
+                return
+
+            if path == "/api/market-indices":
+                self._send_json(HTTPStatus.OK, self._get_market_index_strip_payload())
                 return
 
             if path == "/api/initial":
@@ -1100,6 +1202,7 @@ def create_dashboard_server(
     *,
     local_bundle: Optional[LocalPortfolioBundle] = None,
     market_source: Optional[PriceSource] = None,
+    index_source: Optional[PriceSource] = None,
     rf_fetcher: Any = None,
     holdings_store_path: Optional[str | Path] = DEFAULT_HOLDINGS_STORE_PATH,
 ) -> ThreadingHTTPServer:
@@ -1122,5 +1225,7 @@ def create_dashboard_server(
     server.local_bundle = effective_bundle  # type: ignore[attr-defined]
     server.holdings_store_path = resolved_store_path  # type: ignore[attr-defined]
     server.market_source = market_source  # type: ignore[attr-defined]
+    server.index_source = index_source  # type: ignore[attr-defined]
+    server._index_strip_cache = None  # type: ignore[attr-defined]
     server.rf_fetcher = rf_fetcher  # type: ignore[attr-defined]
     return server
