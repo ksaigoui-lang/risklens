@@ -420,8 +420,19 @@
     .num-zero { color: var(--neutral-num); }
 
     /* ========================================================================
-     * TOP STRIP: Market Index Strip (NASDAQ / S&P 500 / 日経平均 / TOPIX, daily close)
+     * TOP STRIP: Market Index Strip (S&P 500 / NASDAQ / 日経平均 / TOPIX, daily close)
      * ======================================================================== */
+    .index-strip-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--sp-1);
+      margin-bottom: var(--sp-1);
+      font-size: var(--fs-xs);
+      color: var(--muted);
+    }
+
     .index-strip {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -595,13 +606,26 @@
     }
 
     /* Vertical-bar sparkline wave inside Hero Total Card */
+    .sparkline-block {
+      padding-top: var(--sp-1);
+      border-top: 1px solid var(--border);
+    }
+
+    .sparkline-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--sp-1);
+      margin-bottom: var(--sp-1);
+      font-size: var(--fs-xs);
+      color: var(--muted);
+    }
+
     .sparkline-wrap {
-      height: 48px;
+      height: 40px;
       width: 100%;
       display: flex;
       align-items: flex-end;
-      padding-top: var(--sp-1);
-      border-top: 1px solid var(--border);
     }
 
     .sparkline-svg {
@@ -716,10 +740,10 @@
 
     .chart-hero-num {
       font-family: var(--font-num);
-      font-size: var(--fs-xl);
+      font-size: var(--fs-lg);
       font-weight: 700;
-      letter-spacing: -0.045em;
-      line-height: 1.1;
+      letter-spacing: -0.035em;
+      line-height: 1.15;
       color: var(--text);
       margin-top: var(--sp-1);
       overflow-wrap: anywhere;
@@ -1212,10 +1236,14 @@
 
     <div id="statusLine" class="status-line" aria-live="polite"></div>
 
-    <!-- TOP STRIP: Market Index Strip (NASDAQ / S&P 500 / 日経平均 / TOPIX, daily close) -->
+    <!-- TOP STRIP: Market Index Strip (S&P 500 / NASDAQ / 日経平均 / TOPIX, daily close) -->
+    <div class="index-strip-head">
+      <span>主要市場指数</span>
+      <span>指数は実データ（日次終値・公開データ）</span>
+    </div>
     <section id="marketIndexStrip" class="index-strip" aria-label="主要市場指数（日次終値）">
-      <div class="index-cell"><div class="index-cell-head"><span class="index-name">NASDAQ</span><span class="index-chg num-zero">—</span></div><div class="index-unavail">読込中…</div></div>
       <div class="index-cell"><div class="index-cell-head"><span class="index-name">S&amp;P 500</span><span class="index-chg num-zero">—</span></div><div class="index-unavail">読込中…</div></div>
+      <div class="index-cell"><div class="index-cell-head"><span class="index-name">NASDAQ</span><span class="index-chg num-zero">—</span></div><div class="index-unavail">読込中…</div></div>
       <div class="index-cell"><div class="index-cell-head"><span class="index-name">日経平均</span><span class="index-chg num-zero">—</span></div><div class="index-unavail">読込中…</div></div>
       <div class="index-cell"><div class="index-cell-head"><span class="index-name">TOPIX</span><span class="index-chg num-zero">—</span></div><div class="index-unavail">読込中…</div></div>
     </section>
@@ -1245,7 +1273,13 @@
           </div>
         </div>
       </div>
-      <div class="sparkline-wrap" id="totalSparkline" aria-hidden="true"></div>
+      <div class="sparkline-block">
+        <div class="sparkline-head">
+          <span id="totalSparkTitle">評価額推移・過去250日（24点）</span>
+          <span>過去リターン基準</span>
+        </div>
+        <div class="sparkline-wrap" id="totalSparkline" aria-hidden="true"></div>
+      </div>
     </section>
 
     <!-- ROW 1B: 3 Compact KPI Cards (95% VaR / beta / ショック損失) -->
@@ -1588,17 +1622,26 @@
         cardEl.classList.toggle("card-assumption", isAssump);
 
         const sum = sc.summary || {};
+        const holdings = sc.holdings || [];
+        const baseTotal = Math.max(1e-9, Number(sum.total_base_value_jpy || 0));
+
         if (!isAssump) {
-          $("chartCardTitle").textContent = "銘柄別 評価額（通常・基準時点）";
-          heroNum.innerHTML = fmtJpyHtml(sum.total_base_value_jpy, false, false);
+          const topH = holdings.reduce(
+            (best, h) => (!best || Number(h.base_value_jpy || 0) > Number(best.base_value_jpy || 0) ? h : best),
+            null
+          );
+          const topShare = topH ? Number(topH.base_value_jpy || 0) / baseTotal : 0;
+          $("chartCardTitle").textContent = "銘柄別 構成比（通常・基準時点）";
+          heroNum.textContent = topH ? "最大構成 " + fmtPct(topShare, false, 1) : "—";
           heroNum.className = "chart-hero-num";
-          $("chartHeroSub").textContent =
-            "基準評価総額 · " + (sc.holdings ? sc.holdings.length : 0) + " 銘柄（実線：基準値）";
-          $("chartFootNote").textContent = "基準 USD/JPY による各銘柄の円建て評価額";
+          $("chartHeroSub").textContent = topH
+            ? (topH.name || topH.symbol) + " · 全 " + holdings.length + " 銘柄（構成比ベース）"
+            : "構成比ベース";
+          $("chartFootNote").textContent = "基準 USD/JPY 換算による各銘柄の構成比（%）";
         } else {
           $("chartCardTitle").textContent = "シナリオ試算：" + sc.label + "（仮定・前提）";
           heroNum.innerHTML = fmtJpyHtml(sum.total_pnl_jpy, true, false);
-          heroNum.className = "chart-hero-num " + signClass(sum.total_pnl_jpy);
+          heroNum.className = "chart-hero-num";
           $("chartHeroSub").textContent =
             "変化率 " + fmtPct(sum.total_return_jpy, true, 2) +
             " · 想定評価額 " + fmtJpy(sum.total_post_shock_value_jpy, false) +
@@ -1606,7 +1649,6 @@
           $("chartFootNote").textContent = "各銘柄の想定ショック後評価額と損益変化（仮定・前提）";
         }
 
-        const holdings = sc.holdings || [];
         const maxVal = Math.max(
           1e-9,
           ...holdings.map((h) => Math.max(Number(h.base_value_jpy || 0), Number(h.post_shock_value_jpy || 0)))
@@ -1617,17 +1659,19 @@
 
         grid.innerHTML = holdings.map((h) => {
           const val = isAssump ? Number(h.post_shock_value_jpy || 0) : Number(h.base_value_jpy || 0);
+          const share = Number(h.base_value_jpy || 0) / baseTotal;
           const pnl = Number(h.total_pnl_jpy || 0);
           const pctH = Math.max(2, (val / maxVal) * 76);
           const isAffected = isAssump && Math.abs(pnl) > 1e-6;
           const barCls = isAssump ? (isAffected ? "" : "is-soft") : (h.asset_class === "jpy_cash" ? "is-soft" : "");
+          const valText = isAssump ? fmtJpyCompact(val, false) : fmtPct(share, false, 1);
           const deltaHtml = isAssump
-            ? '<div class="bar-delta-label ' + signClass(pnl) + '">' + esc(fmtJpyCompact(pnl, true)) + "</div>"
+            ? '<div class="bar-delta-label">' + esc(fmtJpyCompact(pnl, true)) + "</div>"
             : "";
           return (
             '<div class="bar-col">' +
               deltaHtml +
-              '<div class="bar-val-label">' + esc(fmtJpyCompact(val, false)) + "</div>" +
+              '<div class="bar-val-label">' + esc(valText) + "</div>" +
               '<div class="bar-rect ' + barCls + '" style="height:' + pctH.toFixed(1) + '%"></div>' +
             "</div>"
           );
@@ -1677,6 +1721,8 @@
           .map((a) => (acShort[a.asset_class] || a.label) + Math.round(a.share * 100) + "%")
           .join(" · ");
         $("totalCompText").textContent = acSummary || "—";
+        $("totalSparkTitle").textContent =
+          "評価額推移・過去" + (sm.n_observations || 250) + "日（" + ((data.sparkline || []).length || 24) + "点）";
         renderSparkline(data.sparkline);
 
         // KPI 2: 95% VaR & ES
@@ -1993,6 +2039,7 @@
         if (!list.length) return;
         host.innerHTML = list.map((item) => {
           if (!item.available || item.last_close === null || item.last_close === undefined) {
+            const reasonText = item.reason_label ? "理由：" + item.reason_label : "通信失敗";
             return (
               '<article class="index-cell" data-index-key="' + esc(item.key) + '">' +
                 '<div class="index-cell-head">' +
@@ -2002,7 +2049,7 @@
                 '<div class="index-price-row">' +
                   '<span class="index-unavail">' + esc(item.status_label || "取得不可") + "</span>" +
                 "</div>" +
-                '<div class="index-spark"><span class="index-spark-empty">日次終値未取得</span></div>' +
+                '<div class="index-spark"><span class="index-spark-empty">' + esc(reasonText) + "</span></div>" +
               "</article>"
             );
           }
@@ -2038,10 +2085,10 @@
         } catch (_err) {
           renderMarketIndexStrip({
             indices: [
-              { key: "nasdaq", label: "NASDAQ", available: false, status_label: "取得不可" },
-              { key: "sp500", label: "S&P 500", available: false, status_label: "取得不可" },
-              { key: "nikkei", label: "日経平均", available: false, status_label: "取得不可" },
-              { key: "topix", label: "TOPIX", available: false, status_label: "取得不可" },
+              { key: "sp500", label: "S&P 500", available: false, status_label: "取得不可", reason_label: "通信失敗" },
+              { key: "nasdaq", label: "NASDAQ", available: false, status_label: "取得不可", reason_label: "通信失敗" },
+              { key: "nikkei", label: "日経平均", available: false, status_label: "取得不可", reason_label: "通信失敗" },
+              { key: "topix", label: "TOPIX", available: false, status_label: "取得不可", reason_label: "通信失敗" },
             ],
           });
         }

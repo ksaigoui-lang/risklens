@@ -45,8 +45,8 @@ def test_build_market_index_strip_computes_daily_close_change_and_30d_sparkline(
 
     assert data["basis"] == "daily_close"
     assert data["sparkline_days"] == 30
-    assert [x["key"] for x in data["indices"]] == ["nasdaq", "sp500", "nikkei", "topix"]
-    assert [x["label"] for x in data["indices"]] == ["NASDAQ", "S&P 500", "日経平均", "TOPIX"]
+    assert [x["key"] for x in data["indices"]] == ["sp500", "nasdaq", "nikkei", "topix"]
+    assert [x["label"] for x in data["indices"]] == ["S&P 500", "NASDAQ", "日経平均", "TOPIX"]
 
     by_key = {x["key"]: x for x in data["indices"]}
     for item in data["indices"]:
@@ -55,6 +55,7 @@ def test_build_market_index_strip_computes_daily_close_change_and_30d_sparkline(
         assert item["as_of"] == "2026-12-25"
         assert len(item["sparkline"]) == 30
         assert item["status_label"] is None
+        assert item["reason_label"] is None
 
     assert by_key["nasdaq"]["change_pct"] > 0.0
     assert by_key["nikkei"]["change_pct"] == pytest.approx(-0.01, abs=1e-9)
@@ -77,6 +78,7 @@ def test_build_market_index_strip_marks_unavailable_without_zero_fill() -> None:
     assert topix["as_of"] is None
     assert topix["sparkline"] == []
     assert topix["status_label"] == "取得不可"
+    assert topix["reason_label"] == "通信失敗"
 
 
 def test_dashboard_server_market_indices_endpoint_and_html_mobile_2col_rules() -> None:
@@ -104,15 +106,20 @@ def test_dashboard_server_market_indices_endpoint_and_html_mobile_2col_rules() -
             html = resp.read().decode("utf-8")
         for marker in (
             'id="marketIndexStrip"',
-            "NASDAQ",
+            "指数は実データ",
             "S&amp;P 500",
+            "NASDAQ",
             "日経平均",
             "TOPIX",
             "取得不可",
+            "評価額推移",
+            "最大構成",
             "/api/market-indices",
             ".index-strip { grid-template-columns: repeat(2, minmax(0, 1fr));",
         ):
             assert marker in html
+        strip_html = html[html.index('id="marketIndexStrip"') :]
+        assert strip_html.index("S&amp;P 500") < strip_html.index("NASDAQ") < strip_html.index("日経平均") < strip_html.index("TOPIX")
         assert "linear-gradient" not in html
         assert "backdrop-filter" not in html
     finally:

@@ -89,8 +89,8 @@ MAX_REQUEST_BYTES = 1_048_576
 DEFAULT_SHOCK_PRESET_ID = "us_down10_fx_down5"
 MARKET_WINDOW_DAYS = 250
 MARKET_INDEX_STRIP_SPECS: tuple[tuple[str, str, str, str], ...] = (
-    ("nasdaq", "^IXIC", "NASDAQ", "pt"),
     ("sp500", "^GSPC", "S&P 500", "pt"),
+    ("nasdaq", "^IXIC", "NASDAQ", "pt"),
     ("nikkei", "^N225", "日経平均", "円"),
     ("topix", "^TOPX", "TOPIX", "pt"),
 )
@@ -713,15 +713,29 @@ def build_dashboard_payload(
     }
 
 
+def _classify_index_error(exc: Exception) -> str:
+    msg = str(exc).lower()
+    if isinstance(exc, ModuleNotFoundError) or "no module named 'yfinance'" in msg or "yfinance" in msg and "module" in msg:
+        return "yfinance未導入"
+    if isinstance(exc, TimeoutError) or "timed out" in msg or "timeout" in msg:
+        return "通信タイムアウト"
+    if any(tok in msg for tok in ("connection", "network", "dns", "nameresolution", "urlopen", "failed to perform", "offline")):
+        return "通信失敗"
+    if any(tok in msg for tok in ("at least 2", "no prices", "empty", "insufficient")):
+        return "データ不足"
+    return "通信失敗"
+
+
 def build_market_index_strip(
     source: Optional[PriceSource] = None,
     *,
     start: Optional[str] = None,
     end: Optional[str] = None,
 ) -> dict[str, Any]:
-    """Fetch daily-close market index strip (NASDAQ, S&P 500, Nikkei 225, TOPIX) via existing `load_prices`.
+    """Fetch daily-close market index strip (S&P 500, NASDAQ, Nikkei 225, TOPIX) via existing `load_prices`.
 
-    Never fills missing indices with 0 or estimated values; unavailable indices return `available: False`.
+    Never fills missing indices with 0 or estimated values; unavailable indices return `available: False`
+    with a concise Japanese `reason_label`.
     """
     price_source: PriceSource = source if source is not None else YahooSource()
     today = date.today()
@@ -754,9 +768,10 @@ def build_market_index_strip(
                     "as_of": as_of,
                     "sparkline": spark,
                     "status_label": None,
+                    "reason_label": None,
                 }
             )
-        except Exception:
+        except Exception as exc:
             items.append(
                 {
                     "key": key,
@@ -769,12 +784,13 @@ def build_market_index_strip(
                     "as_of": None,
                     "sparkline": [],
                     "status_label": "取得不可",
+                    "reason_label": _classify_index_error(exc),
                 }
             )
 
     return {
         "basis": "daily_close",
-        "basis_label": "日次終値ベース（リアルタイムではありません）",
+        "basis_label": "指数は実データ（日次終値・リアルタイムではありません）",
         "sparkline_days": MARKET_INDEX_SPARKLINE_DAYS,
         "indices": items,
     }
