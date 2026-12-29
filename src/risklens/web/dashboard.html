@@ -667,7 +667,7 @@
       gap: var(--sp-1);
       font-size: var(--fs-xs);
       color: var(--muted);
-      margin-bottom: var(--sp-2);
+      margin-bottom: 0;
       line-height: 1.4;
     }
 
@@ -678,20 +678,6 @@
       color: var(--text-soft);
       white-space: nowrap;
     }
-
-    /* Progress bars inside KPI cards (single soft-purple accent, neutral track) */
-    .micro-bar {
-      display: flex;
-      height: 4px;
-      border-radius: 4px;
-      overflow: hidden;
-      background: var(--surface-subtle);
-      gap: 2px;
-      margin-top: auto;
-    }
-
-    .micro-seg-primary { background: var(--accent); }
-    .micro-seg-soft { background: var(--accent-soft); }
 
     /* ========================================================================
      * ROW 2: Asymmetric Split (Left Large Hero Chart span-8 / Right Small Cards span-4)
@@ -1285,7 +1271,7 @@
 
     <!-- ROW 1B: 3 Compact KPI Cards (95% VaR / beta / ショック損失) -->
     <section class="kpi-row-3" aria-label="主要リスクKPI">
-      <!-- KPI 1: 95% VaR & ES + Progress Bar -->
+      <!-- KPI 1: 95% VaR & ES -->
       <article id="cardVar95" class="card">
         <div>
           <div class="card-top">
@@ -1298,10 +1284,9 @@
             <span class="val" id="valVar95Rate">—</span>
           </div>
         </div>
-        <div class="micro-bar" id="var95Bar" aria-hidden="true"></div>
       </article>
 
-      <!-- KPI 2: Benchmark Beta (NASDAQ / Nikkei 225) + Progress Bar -->
+      <!-- KPI 2: Benchmark Beta (NASDAQ / Nikkei 225) -->
       <article id="cardBeta" class="card">
         <div>
           <div class="card-top">
@@ -1314,10 +1299,9 @@
             <span>日経225 <strong class="val" id="valBetaNikkei">—</strong></span>
           </div>
         </div>
-        <div class="micro-bar" id="betaBar" aria-hidden="true"></div>
       </article>
 
-      <!-- KPI 3: Shock Loss Preset (Dashed Amber) + Progress Bar -->
+      <!-- KPI 3: Shock Loss Preset (Calm Dashed Border) -->
       <article id="cardShockPreset" class="card card-assumption">
         <div>
           <div class="card-top">
@@ -1330,7 +1314,6 @@
             <span class="card-note" id="valShockPost">—</span>
           </div>
         </div>
-        <div class="micro-bar" id="shockBar" aria-hidden="true"></div>
       </article>
     </section>
 
@@ -1735,10 +1718,6 @@
         $("valVar95Jpy").innerHTML = fmtJpyHtml(v95.var_jpy, false, false);
         $("valEs95Jpy").textContent = fmtJpy(v95.es_jpy, false);
         $("valVar95Rate").textContent = fmtPct(v95.var_rate, false, 2);
-        const v95Ratio = v95.es_jpy > 0 ? Math.min(100, (v95.var_jpy / v95.es_jpy) * 100) : 0;
-        $("var95Bar").innerHTML =
-          '<span class="micro-seg-primary" style="width:' + v95Ratio.toFixed(1) + '%"></span>' +
-          '<span class="micro-seg-soft" style="width:' + (100 - v95Ratio).toFixed(1) + '%"></span>';
 
         // KPI 3: Benchmark Beta (NASDAQ / Nikkei 225)
         const bb = data.benchmark_beta || {};
@@ -1749,13 +1728,8 @@
         $("valBetaNasdaq").textContent = fmtBeta(bb.nasdaq_beta);
         $("valBetaNikkei").textContent = fmtBeta(bb.nikkei_beta);
         $("betaNote").textContent = bb.note || "";
-        const betaBarW = bb.is_available && Number.isFinite(Number(bb.nasdaq_beta))
-          ? Math.max(4, Math.min(100, (Math.abs(Number(bb.nasdaq_beta)) / 1.5) * 100))
-          : 0;
-        $("betaBar").innerHTML =
-          '<span class="micro-seg-primary" style="width:' + betaBarW.toFixed(1) + '%"></span>';
 
-        // KPI 4: Shock Loss Preset (Dashed Amber, calm neutral ink with +/- sign)
+        // KPI 4: Shock Loss Preset (Calm dashed border, neutral ink with +/- sign)
         const sp = data.shock_preset;
         const ss = sp.summary;
         $("shockPresetTitle").textContent = "ショック損失（米−10%・円−5%）";
@@ -1766,12 +1740,6 @@
         rateEl.textContent = fmtPct(ss.total_return_jpy, true, 2);
         rateEl.className = "val";
         $("valShockPost").textContent = "後 " + fmtJpyCompact(ss.total_post_shock_value_jpy, false);
-        const eqAbs = Math.abs(ss.total_local_equity_pnl_jpy || 0);
-        const fxAbs = Math.abs((ss.total_fx_pnl_jpy || 0) + (ss.total_cross_term_pnl_jpy || 0));
-        const sTot = Math.max(1, eqAbs + fxAbs);
-        $("shockBar").innerHTML =
-          '<span class="micro-seg-primary" style="width:' + ((eqAbs / sTot) * 100).toFixed(1) + '%"></span>' +
-          '<span class="micro-seg-soft" style="width:' + ((fxAbs / sTot) * 100).toFixed(1) + '%"></span>';
 
         // Side Card 1: Risk Contribution Top
         $("tagPortVol").textContent = rc.is_defined ? "年率 " + fmtPct(rc.portfolio_vol_annualized, false, 1) : "分散ゼロ";
