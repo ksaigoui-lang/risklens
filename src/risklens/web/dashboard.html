@@ -344,7 +344,7 @@
     .legend-item { display: inline-flex; align-items: center; gap: var(--sp-1); }
     .legend-swatch { display: inline-block; width: 16px; height: 8px; border-radius: 2px; flex-shrink: 0; }
     .swatch-fact { background: var(--surface); border: 1.5px solid var(--border-strong); }
-    .swatch-assump { background: var(--assump-bg); border: 1.5px dashed var(--assump-border); }
+    .swatch-assump { background: var(--surface); border: 1.5px dashed var(--assump-border); }
 
     /* Card base: single shadow, clean border, 8px grid padding */
     .card {
@@ -360,7 +360,7 @@
     }
 
     .card-assumption {
-      background: var(--assump-bg);
+      background: var(--surface);
       border: 1.5px dashed var(--assump-border);
     }
 
@@ -393,7 +393,7 @@
     }
 
     .card-note-assump {
-      color: var(--assump-ink);
+      color: var(--muted);
       font-weight: 500;
     }
 
@@ -490,8 +490,6 @@
 
     .micro-seg-primary { background: var(--accent); }
     .micro-seg-soft { background: var(--accent-soft); }
-    .micro-seg-loss { background: var(--loss); }
-    .micro-seg-amber { background: var(--assump-border); }
 
     /* ========================================================================
      * ROW 2: Asymmetric Split (Left Large Hero Chart span-8 / Right Small Cards span-4)
@@ -1530,8 +1528,8 @@
         const fxAbs = Math.abs((ss.total_fx_pnl_jpy || 0) + (ss.total_cross_term_pnl_jpy || 0));
         const sTot = Math.max(1, eqAbs + fxAbs);
         $("shockBar").innerHTML =
-          '<span class="micro-seg-loss" style="width:' + ((eqAbs / sTot) * 100).toFixed(1) + '%"></span>' +
-          '<span class="micro-seg-amber" style="width:' + ((fxAbs / sTot) * 100).toFixed(1) + '%"></span>';
+          '<span class="micro-seg-primary" style="width:' + ((eqAbs / sTot) * 100).toFixed(1) + '%"></span>' +
+          '<span class="micro-seg-soft" style="width:' + ((fxAbs / sTot) * 100).toFixed(1) + '%"></span>';
 
         // Side Card 1: Risk Contribution Top
         $("tagPortVol").textContent = rc.is_defined ? "年率 " + fmtPct(rc.portfolio_vol_annualized, false, 1) : "分散ゼロ";
