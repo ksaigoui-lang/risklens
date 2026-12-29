@@ -58,40 +58,43 @@
     const style = document.createElement("style");
     style.id = "rlShellStyles";
     style.textContent = [
-      "body.rl-has-shell{margin:0 !important;padding:0 !important;max-width:none !important;background:#f6f6fa !important;overflow-x:hidden !important;}",
-      ".rl-main-content{margin-left:216px;min-height:100vh;width:calc(100% - 216px);max-width:100%;}",
-      ".rl-main-inner{max-width:1200px;margin:0 auto;padding:24px 32px 48px;}",
+      "body.rl-has-shell{margin:0 !important;padding:16px !important;max-width:none !important;background:#e4e7ef !important;overflow-x:hidden !important;}",
+      ".rl-app-frame{max-width:1320px;margin:0 auto;min-height:calc(100vh - 32px);background:#f3f4f8;border:1px solid #d9dde8;border-radius:20px;box-shadow:0 1px 2px rgba(24,23,31,0.04);display:flex;align-items:stretch;overflow:hidden;}",
+      ".rl-main-content{order:2;flex:1;min-width:0;min-height:100%;}",
+      ".rl-main-inner{max-width:1120px;margin:0 auto;padding:24px 32px 48px;}",
       "body[data-rl-page='dashboard'] .rl-main-inner{padding:0;max-width:none;}",
-      ".rl-sidebar{position:fixed;top:0;left:0;bottom:0;width:216px;background:#f6f6fa;border-right:1px solid #e9e7f0;display:flex;flex-direction:column;z-index:900;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Hiragino Sans','Yu Gothic',sans-serif;}",
+      ".rl-sidebar{order:1;position:relative;width:216px;flex-shrink:0;background:#f3f4f8;border-right:1px solid #e6e8f0;display:flex;flex-direction:column;z-index:900;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Hiragino Sans','Yu Gothic',sans-serif;}",
       ".rl-sidebar-head{display:flex;align-items:center;justify-content:space-between;padding:16px 16px 8px;}",
-      ".rl-brand{display:inline-flex;align-items:center;text-decoration:none;color:#18171f;font-weight:600;font-size:18px;letter-spacing:-0.02em;min-height:44px;}",
+      ".rl-brand{display:inline-flex;align-items:center;text-decoration:none;color:#111318;font-weight:600;font-size:18px;letter-spacing:-0.025em;min-height:44px;}",
       ".rl-env-tag{font-size:12px;font-weight:400;color:#5f5c73;font-variant-numeric:tabular-nums;}",
       ".rl-sidebar-mode{padding:0 16px 16px;}",
       ".rl-shell-badge{display:inline-flex;align-items:center;padding:4px 8px;border-radius:6px;font-size:12px;font-weight:500;background:#f2effe;color:#4b3ab8;border:1px solid #dad2f8;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
       ".rl-shell-badge.is-market{background:#f2effe;color:#4b3ab8;border-color:#dad2f8;}",
-      ".rl-shell-badge.is-local{background:#ffffff;color:#18171f;border-color:#d8d5e3;}",
+      ".rl-shell-badge.is-local{background:#ffffff;color:#111318;border-color:#d8d5e3;}",
       ".rl-nav-list{display:flex;flex-direction:column;gap:4px;padding:0 16px 16px;flex:1;overflow-y:auto;}",
-      ".rl-nav-group-label{font-size:12px;font-weight:500;color:#737087;padding:16px 8px 8px;letter-spacing:0.01em;}",
-      ".rl-nav-link{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 8px;border-radius:8px;text-decoration:none;color:#4a485e;font-size:14px;font-weight:400;border:1px solid transparent;transition:background 0.12s ease,color 0.12s ease;}",
-      ".rl-nav-link svg{flex-shrink:0;color:#5f5c73;}",
-      ".rl-nav-link:hover{background:#eeecf6;color:#18171f;}",
-      ".rl-nav-link.is-sub{margin-left:16px;padding-left:8px;font-size:12px;min-height:44px;color:#5f5c73;border-left:1px solid #dcd6ec;border-radius:0 8px 8px 0;}",
-      ".rl-nav-link.is-active{background:#ffffff;color:#18171f;font-weight:500;border-color:#e9e7f0;box-shadow:0 1px 2px rgba(24,23,31,0.04);}",
+      ".rl-nav-group-label{font-size:12px;font-weight:500;color:#73768a;padding:16px 8px 8px;letter-spacing:0.01em;}",
+      ".rl-nav-link{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 8px;border-radius:8px;text-decoration:none;color:#4a4d60;font-size:14px;font-weight:400;border:1px solid transparent;transition:background 0.12s ease,color 0.12s ease;}",
+      ".rl-nav-link svg{flex-shrink:0;color:#66697d;}",
+      ".rl-nav-link:hover{background:#e9ebf2;color:#111318;}",
+      ".rl-nav-link.is-sub{margin-left:16px;padding-left:8px;font-size:12px;min-height:44px;color:#5f6275;border-left:1px solid #d9dce8;border-radius:0 8px 8px 0;}",
+      ".rl-nav-link.is-active{background:#ffffff;color:#4b3ab8;font-weight:500;border-color:#e6e8f0;box-shadow:0 1px 2px rgba(24,23,31,0.04);}",
       ".rl-nav-link.is-sub.is-active{border-left:2px solid #6d5ce7;color:#4b3ab8;}",
       ".rl-nav-link.is-active svg{color:#6d5ce7;}",
-      ".rl-sidebar-foot{padding:16px;border-top:1px solid #e9e7f0;font-size:12px;color:#5f5c73;line-height:1.5;}",
-      ".rl-mobile-bar{display:none;position:fixed;top:0;left:0;right:0;height:56px;background:#ffffff;border-bottom:1px solid #e9e7f0;z-index:920;padding:0 16px;align-items:center;justify-content:space-between;gap:8px;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Hiragino Sans','Yu Gothic',sans-serif;}",
-      ".rl-menu-toggle{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:8px;border:1px solid #e9e7f0;background:#ffffff;color:#18171f;cursor:pointer;flex-shrink:0;user-select:none;}",
-      ".rl-menu-toggle:hover{background:#f5f3fa;border-color:#dad2f8;}",
-      ".rl-mobile-title{display:inline-flex;align-items:center;text-decoration:none;color:#18171f;font-weight:600;font-size:18px;letter-spacing:-0.02em;min-height:44px;}",
-      ".rl-backdrop{position:fixed;inset:0;background:rgba(24,23,31,0.28);z-index:890;}",
+      ".rl-sidebar-foot{padding:16px;border-top:1px solid #e6e8f0;font-size:12px;color:#5f6275;line-height:1.5;}",
+      ".rl-mobile-bar{display:none;position:fixed;top:0;left:0;right:0;height:56px;background:#ffffff;border-bottom:1px solid #e6e8f0;z-index:920;padding:0 16px;align-items:center;justify-content:space-between;gap:8px;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Hiragino Sans','Yu Gothic',sans-serif;}",
+      ".rl-menu-toggle{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:8px;border:1px solid #e6e8f0;background:#ffffff;color:#111318;cursor:pointer;flex-shrink:0;user-select:none;}",
+      ".rl-menu-toggle:hover{background:#f3f4f8;border-color:#dad2f8;}",
+      ".rl-mobile-title{display:inline-flex;align-items:center;text-decoration:none;color:#111318;font-weight:600;font-size:18px;letter-spacing:-0.025em;min-height:44px;}",
+      ".rl-backdrop{position:fixed;inset:0;background:rgba(17,19,24,0.28);z-index:890;}",
       ".rl-backdrop[hidden]{display:none;}",
       "@media (max-width: 860px){",
+      "  body.rl-has-shell{padding:0 !important;background:#f3f4f8 !important;}",
+      "  .rl-app-frame{max-width:none;min-height:100vh;border:none;border-radius:0;box-shadow:none;display:block;overflow:visible;}",
       "  .rl-mobile-bar{display:flex;}",
-      "  .rl-main-content{margin-left:0;width:100%;padding-top:56px;}",
+      "  .rl-main-content{width:100%;padding-top:56px;}",
       "  .rl-main-inner{padding:16px 16px 32px;}",
       "  body[data-rl-page='dashboard'] .rl-main-inner{padding:0;}",
-      "  .rl-sidebar{transform:translateX(-104%);transition:transform 0.2s ease;box-shadow:0 1px 2px rgba(24,23,31,0.04);z-index:940;width:256px;max-width:84vw;}",
+      "  .rl-sidebar{position:fixed;top:0;left:0;bottom:0;transform:translateX(-104%);transition:transform 0.2s ease;box-shadow:0 1px 2px rgba(24,23,31,0.04);z-index:940;width:256px;max-width:84vw;}",
       "  .rl-sidebar.is-open{transform:translateX(0);}",
       "}",
     ].join("\n");
@@ -166,7 +169,11 @@
     document.body.setAttribute("data-rl-nav", activeNav);
     document.body.classList.add("rl-has-shell");
 
-    // 1. Wrap existing non-script body children into .rl-main-content FIRST in DOM
+    // 1. Wrap existing non-script body children into .rl-app-frame > .rl-main-content FIRST in DOM
+    const appFrame = document.createElement("div");
+    appFrame.className = "rl-app-frame";
+    appFrame.id = "rlAppFrame";
+
     const mainWrap = document.createElement("div");
     mainWrap.className = "rl-main-content";
     mainWrap.id = "rlMainContent";
@@ -181,7 +188,8 @@
     });
     nodesToMove.forEach((node) => innerWrap.appendChild(node));
     mainWrap.appendChild(innerWrap);
-    document.body.insertBefore(mainWrap, document.body.firstChild);
+    appFrame.appendChild(mainWrap);
+    document.body.insertBefore(appFrame, document.body.firstChild);
 
     // 2. Backdrop + Fixed Grouped Sidebar + Mobile Top Bar (placed AFTER main content)
     const backdrop = document.createElement("div");
@@ -236,8 +244,8 @@
       '<a href="/" class="rl-mobile-title">RiskLens</a>' +
       '<span class="rl-shell-badge" id="rlShellModeBadgeMobile">合成デモ</span>';
 
+    appFrame.appendChild(sidebar);
     document.body.appendChild(backdrop);
-    document.body.appendChild(sidebar);
     document.body.appendChild(mobileBar);
 
     const toggleEl = document.getElementById("rlMenuToggle");

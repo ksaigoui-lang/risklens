@@ -6,15 +6,15 @@
   <title>RiskLens｜ポートフォリオ概要</title>
   <style>
     :root {
-      /* Ground & Surfaces */
-      --bg: #f6f6fa;
+      /* Orbelo-inspired cool light-gray inner canvas & crisp white cards */
+      --bg: #f3f4f8;
       --surface: #ffffff;
-      --surface-subtle: #f1f0f6;
-      --text: #18171f;
-      --text-soft: #363445;
-      --muted: #5f5c73;
-      --border: #e9e7f0;
-      --border-strong: #d8d5e3;
+      --surface-subtle: #ebedf4;
+      --text: #111318;
+      --text-soft: #36394a;
+      --muted: #616478;
+      --border: #e6e8f0;
+      --border-strong: #d5d9e5;
 
       /* Single soft-purple accent */
       --accent: #6d5ce7;
@@ -32,14 +32,14 @@
       /* PnL sign colors ONLY (always paired with +/-) */
       --gain: #0d7450;
       --loss: #b82938;
-      --neutral-num: #545266;
+      --neutral-num: #54576b;
       --error-bg: #fef2f2;
       --error-border: #dc2626;
       --error-ink: #991b1b;
 
-      /* Typography: quiet Japanese UI + moomoo-style tabular numerals */
+      /* Typography: quiet Japanese UI + bold geometric grotesque numerals */
       --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
-      --font-num: "SF Pro Display", "SF Compact Display", -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Inter", sans-serif;
+      --font-num: "Helvetica Neue", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Inter", "Arial", sans-serif;
 
       /* Strict 5-step Type Scale */
       --fs-xs: 12px;
@@ -419,20 +419,113 @@
     .num-zero { color: var(--neutral-num); }
 
     /* ========================================================================
-     * ROW 1: 4 KPI Cards (総額 / 95% VaR / beta / ショック損失)
+     * ROW 1A: Hero Portfolio Total Card (Image 2 Total Spend rhythm + bold geometric numerals)
      * ======================================================================== */
-    .kpi-row-4 {
+    .total-hero-card {
+      padding: var(--sp-3);
+      margin-bottom: var(--sp-2);
+    }
+
+    .total-hero-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: var(--sp-2) var(--sp-4);
+      margin-bottom: var(--sp-2);
+    }
+
+    .total-hero-main {
+      min-width: 0;
+    }
+
+    .total-hero-num-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--sp-1) var(--sp-2);
+      margin-top: 4px;
+    }
+
+    .total-hero-num {
+      font-family: var(--font-num);
+      font-size: var(--fs-xl);
+      font-weight: 700;
+      letter-spacing: -0.045em;
+      line-height: 1.08;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+
+    .total-hero-sub {
+      font-size: var(--fs-xs);
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .total-hero-stats {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: var(--sp-2) var(--sp-4);
+    }
+
+    .total-stat {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .total-stat-label {
+      font-size: var(--fs-xs);
+      font-weight: 400;
+      color: var(--muted);
+      line-height: 1.3;
+    }
+
+    .total-stat-val {
+      font-family: var(--font-num);
+      font-size: var(--fs-md);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.2;
+      color: var(--text);
+      font-variant-numeric: tabular-nums lining-nums;
+      white-space: nowrap;
+    }
+
+    /* Vertical-bar sparkline wave inside Hero Total Card */
+    .sparkline-wrap {
+      height: 48px;
+      width: 100%;
+      display: flex;
+      align-items: flex-end;
+      padding-top: var(--sp-1);
+      border-top: 1px solid var(--border);
+    }
+
+    .sparkline-svg {
+      width: 100%;
+      height: 40px;
+      display: block;
+    }
+
+    /* ========================================================================
+     * ROW 1B: 3 Compact KPI Cards (95% VaR / beta / ショック損失)
+     * ======================================================================== */
+    .kpi-row-3 {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: var(--sp-2);
       margin-bottom: var(--sp-2);
     }
 
     .kpi-big {
       font-size: var(--fs-lg);
-      font-weight: 600;
-      letter-spacing: -0.03em;
-      line-height: 1.2;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      line-height: 1.15;
       color: var(--text);
       margin-bottom: var(--sp-1);
       overflow-wrap: anywhere;
@@ -462,22 +555,7 @@
       white-space: nowrap;
     }
 
-    /* Small real-data sparkline inside KPI 1 */
-    .sparkline-wrap {
-      height: 24px;
-      width: 100%;
-      display: flex;
-      align-items: flex-end;
-    }
-
-    .sparkline-svg {
-      width: 100%;
-      height: 24px;
-      display: block;
-      overflow: visible;
-    }
-
-    /* Progress bars inside KPI 2, 3, 4 (single soft-purple accent, neutral track) */
+    /* Progress bars inside KPI cards (single soft-purple accent, neutral track) */
     .micro-bar {
       display: flex;
       height: 4px;
@@ -540,9 +618,9 @@
     .chart-hero-num {
       font-family: var(--font-num);
       font-size: var(--fs-xl);
-      font-weight: 600;
-      letter-spacing: -0.035em;
-      line-height: 1.15;
+      font-weight: 700;
+      letter-spacing: -0.045em;
+      line-height: 1.1;
       color: var(--text);
       margin-top: var(--sp-1);
       overflow-wrap: anywhere;
@@ -740,8 +818,8 @@
     .rc-item-share {
       font-family: var(--font-num);
       font-size: var(--fs-sm);
-      font-weight: 600;
-      letter-spacing: -0.02em;
+      font-weight: 700;
+      letter-spacing: -0.03em;
       color: var(--text);
       text-align: right;
       white-space: nowrap;
@@ -815,8 +893,8 @@
     .profile-val {
       font-family: var(--font-num);
       font-size: var(--fs-md);
-      font-weight: 600;
-      letter-spacing: -0.02em;
+      font-weight: 700;
+      letter-spacing: -0.03em;
       color: var(--text);
       white-space: nowrap;
       text-align: right;
@@ -954,16 +1032,16 @@
 
     /* Responsive Breakpoints */
     @media (max-width: 1080px) {
-      .kpi-row-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .kpi-row-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .hero-col, .side-col { grid-column: span 12; }
-      .header-stats { border-right: none; padding-right: 0; }
     }
 
     @media (max-width: 600px) {
       .rl-page { padding: var(--sp-2) var(--sp-2) var(--sp-4); }
-      .kpi-row-4 { grid-template-columns: 1fr; gap: var(--sp-2); }
+      .total-hero-card { padding: var(--sp-2); }
+      .total-hero-num { font-size: var(--fs-lg); }
+      .kpi-row-3 { grid-template-columns: 1fr; gap: var(--sp-2); }
       .dash-head-right { width: 100%; flex-direction: column; align-items: stretch; gap: var(--sp-2); }
-      .header-stats { justify-content: space-between; }
       .seg-group { width: 100%; }
       .seg-btn { flex: 1; text-align: center; padding: 0 var(--sp-1); }
       .hero-col .card { padding: var(--sp-2); }
@@ -1003,21 +1081,6 @@
       </div>
 
       <div class="dash-head-right">
-        <div class="header-stats" aria-label="主要パラメータ">
-          <div class="h-stat">
-            <span class="h-stat-label">基準 USD/JPY</span>
-            <span class="h-stat-val" id="hdrUsdjpy">—</span>
-          </div>
-          <div class="h-stat">
-            <span class="h-stat-label">保有銘柄</span>
-            <span class="h-stat-val" id="hdrCount">—</span>
-          </div>
-          <div class="h-stat">
-            <span class="h-stat-label">年率ボラ</span>
-            <span class="h-stat-val" id="hdrVol">—</span>
-          </div>
-        </div>
-
         <div class="seg-group" role="group" aria-label="データモード切替">
           <button type="button" id="modeDemoBtn" class="seg-btn is-active" data-mode="demo">合成デモ</button>
           <button type="button" id="modeMarketBtn" class="seg-btn" data-mode="market">実価格</button>
@@ -1047,24 +1110,37 @@
 
     <div id="statusLine" class="status-line" aria-live="polite"></div>
 
-    <!-- ROW 1: 4 KPI Cards (総額 / 95% VaR / beta / ショック損失) -->
-    <section class="kpi-row-4" aria-label="主要KPIサマリ">
-      <!-- KPI 1: Portfolio Total + Real-Data Sparkline -->
-      <article id="cardTotal" class="card">
-        <div>
-          <div class="card-top">
-            <h2 class="card-label">ポートフォリオ総額</h2>
-            <span class="card-note" id="totalBasisNote">合成デモ</span>
-          </div>
-          <div class="kpi-big num" id="valTotalJpy">—</div>
-          <div class="kpi-subline">
-            <span id="totalCompText">—</span>
+    <!-- ROW 1A: Hero Portfolio Total Card (Image 2 Total Spend rhythm + bold geometric numerals) -->
+    <section id="cardTotal" class="card total-hero-card" aria-label="ポートフォリオ総額">
+      <div class="total-hero-top">
+        <div class="total-hero-main">
+          <h2 class="card-label">ポートフォリオ総額 <span class="card-note" id="totalBasisNote" style="margin-left:8px;">合成デモ</span></h2>
+          <div class="total-hero-num-row">
+            <div class="total-hero-num num" id="valTotalJpy">—</div>
+            <span class="total-hero-sub" id="totalCompText">—</span>
           </div>
         </div>
-        <div class="sparkline-wrap" id="totalSparkline" aria-hidden="true"></div>
-      </article>
+        <div class="total-hero-stats" aria-label="主要パラメータ">
+          <div class="total-stat">
+            <span class="total-stat-label">基準 USD/JPY</span>
+            <span class="total-stat-val" id="hdrUsdjpy">—</span>
+          </div>
+          <div class="total-stat">
+            <span class="total-stat-label">保有銘柄</span>
+            <span class="total-stat-val" id="hdrCount">—</span>
+          </div>
+          <div class="total-stat">
+            <span class="total-stat-label">年率ボラ</span>
+            <span class="total-stat-val" id="hdrVol">—</span>
+          </div>
+        </div>
+      </div>
+      <div class="sparkline-wrap" id="totalSparkline" aria-hidden="true"></div>
+    </section>
 
-      <!-- KPI 2: 95% VaR & ES + Progress Bar -->
+    <!-- ROW 1B: 3 Compact KPI Cards (95% VaR / beta / ショック損失) -->
+    <section class="kpi-row-3" aria-label="主要リスクKPI">
+      <!-- KPI 1: 95% VaR & ES + Progress Bar -->
       <article id="cardVar95" class="card">
         <div>
           <div class="card-top">
@@ -1080,7 +1156,7 @@
         <div class="micro-bar" id="var95Bar" aria-hidden="true"></div>
       </article>
 
-      <!-- KPI 3: Benchmark Beta (NASDAQ / Nikkei 225) + Progress Bar -->
+      <!-- KPI 2: Benchmark Beta (NASDAQ / Nikkei 225) + Progress Bar -->
       <article id="cardBeta" class="card">
         <div>
           <div class="card-top">
@@ -1096,7 +1172,7 @@
         <div class="micro-bar" id="betaBar" aria-hidden="true"></div>
       </article>
 
-      <!-- KPI 4: Shock Loss Preset (Dashed Amber) + Progress Bar -->
+      <!-- KPI 3: Shock Loss Preset (Dashed Amber) + Progress Bar -->
       <article id="cardShockPreset" class="card card-assumption">
         <div>
           <div class="card-top">
@@ -1364,16 +1440,22 @@
         const minV = Math.min(...nums);
         const maxV = Math.max(...nums);
         const span = Math.max(1e-9, maxV - minV);
-        const w = 220;
-        const h = 24;
-        const coords = nums.map((v, idx) => {
-          const x = (idx / (nums.length - 1)) * w;
-          const y = h - 3 - ((v - minV) / span) * (h - 6);
-          return x.toFixed(1) + "," + y.toFixed(1);
-        }).join(" ");
+        const n = nums.length;
+        const w = 600;
+        const h = 40;
+        const slot = w / n;
+        const barW = Math.max(4, slot * 0.48);
+        const rects = nums.map((v, idx) => {
+          const norm = (v - minV) / span;
+          const bh = Math.max(6, 8 + norm * (h - 10));
+          const x = idx * slot + (slot - barW) / 2;
+          const y = h - bh;
+          const fill = idx >= n - 6 ? "#6d5ce7" : "#c5bdf6";
+          return '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="2" fill="' + fill + '" />';
+        }).join("");
         host.innerHTML =
           '<svg class="sparkline-svg" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none">' +
-            '<polyline fill="none" stroke="#6d5ce7" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" points="' + coords + '" />' +
+            rects +
           "</svg>";
       }
 
