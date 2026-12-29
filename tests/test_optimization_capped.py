@@ -28,16 +28,18 @@ def test_demo_250_30pct_cap_matches_docs_and_marks_binding_assets() -> None:
     assert data["parity"]["weights"] == pytest.approx(ref["risk_budget"], abs=1e-7)
 
     # Verify docs/capped-allocation.md benchmark numbers:
-    # minimum & sharpe: [30%, 10%, 30%, 30%] -> binding [True, False, True, True]
+    # minimum: [30%, 10%, 30%, 30%] -> binding [True, False, True, True]
     assert data["minimum"]["weights"] == pytest.approx([0.30, 0.10, 0.30, 0.30], abs=1e-4)
     assert data["minimum"]["cap_binding"] == [True, False, True, True]
     assert data["minimum"]["binding_assets"] == ["米A", "日A", "日B"]
 
-    assert data["sharpe"]["weights"] == pytest.approx([0.30, 0.10, 0.30, 0.30], abs=1e-4)
-    assert data["sharpe"]["cap_binding"] == [True, False, True, True]
+    # sharpe: [30%, 30%, 10%, 30%] -> binding [True, True, False, True]
+    assert data["sharpe"]["weights"] == pytest.approx([0.30, 0.30, 0.10, 0.30], abs=1e-4)
+    assert data["sharpe"]["cap_binding"] == [True, True, False, True]
+    assert data["sharpe"]["binding_assets"] == ["米A", "米B", "日B"]
 
-    # constrained risk budget: [24.18%, 15.82%, 30%, 30%] -> binding [False, False, True, True]
-    assert data["parity"]["weights"] == pytest.approx([0.2418, 0.1582, 0.30, 0.30], abs=2e-4)
+    # constrained risk budget: [22.94%, 17.06%, 30%, 30%] -> binding [False, False, True, True]
+    assert data["parity"]["weights"] == pytest.approx([0.2294, 0.1706, 0.30, 0.30], abs=2e-4)
     assert data["parity"]["cap_binding"] == [False, False, True, True]
     assert data["parity"]["binding_assets"] == ["日A", "日B"]
 

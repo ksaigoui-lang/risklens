@@ -8,7 +8,7 @@ from risklens.portfolio_chart import portfolio_data
 
 def test_demo_risk():
     data = portfolio_data()
-    assert data["risk"] == [[95, 19322, 25441], [99, 28195, 30266]]
+    assert data["risk"] == [[95, 19935, 25338], [99, 29192, 32583]]
     assert len(data["rows"]) == 251
     assert data["rows"][0]["yen"] == 1000000
 

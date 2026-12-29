@@ -335,6 +335,28 @@ def build_jpy_return_panel(
     )
 
 
+def _cholesky_factor(cov: np.ndarray, *, jitter: float = 1e-12) -> np.ndarray:
+    """Compute a unique lower-triangular Cholesky factor L such that L @ L.T ≈ cov.
+
+    Using Cholesky decomposition instead of `rng.multivariate_normal(..., method='svd')`
+    avoids SVD sign-ambiguity differences across BLAS/LAPACK backends (e.g., macOS
+    Accelerate vs Linux OpenBLAS). If a positive semi-definite covariance matrix fails
+    exact Cholesky factorization, a tiny diagonal jitter is added as a fallback.
+    """
+    try:
+        return np.linalg.cholesky(cov)
+    except np.linalg.LinAlgError:
+        # Fallback for positive semi-definite matrices: add tiny diagonal jitter so
+        # Cholesky factorization succeeds deterministically without falling back to SVD.
+        eye = np.eye(cov.shape[0], dtype="float64")
+        for scale in (1.0, 10.0, 100.0, 1000.0):
+            try:
+                return np.linalg.cholesky(cov + (jitter * scale) * eye)
+            except np.linalg.LinAlgError:
+                continue
+        raise
+
+
 def generate_demo_price_history(
     *,
     end_date: str = "2026-12-25",
@@ -363,7 +385,10 @@ def generate_demo_price_history(
         ]
     )
     mean = np.array([0.00025, 0.00010, 0.00010, 0.00002])
-    shocks = rng.multivariate_normal(mean, cov, size=raw_business_days)
+    chol = _cholesky_factor(cov)
+    z = rng.standard_normal(size=(raw_business_days, len(mean)))
+    # Equivalent to `mean + z @ chol.T`, using einsum to avoid spurious Accelerate BLAS matmul warnings.
+    shocks = mean + np.einsum("ij,kj->ik", z, chol)
 
     # Mild late-sample volatility regime pickup (last 35 business days) for EWMA sensitivity clarity
     regime_scale = np.ones(raw_business_days)
