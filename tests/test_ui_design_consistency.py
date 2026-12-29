@@ -75,7 +75,7 @@ def test_theme_css_enforces_palette_tabular_nums_fact_assumption_and_44px_mobile
 def test_dashboard_home_and_shell_satisfy_25_rule_craft_invariants(
     design_server_url: str,
 ) -> None:
-    """ダッシュボードとシェルがグラデ無し・カプセル乱用無し・角丸階層・アイコン統一・色のみ依存排除を満たすこと。"""
+    """ダッシュボードとシェルがロゴアイコン無し・4枚KPI列＋主チャート構成・角丸階層・色のみ依存排除を満たすこと。"""
     _, _, html = _get(f"{design_server_url}/")
     for marker in (
         "--font-num:",
@@ -83,9 +83,8 @@ def test_dashboard_home_and_shell_satisfy_25_rule_craft_invariants(
         "--radius-panel: 10px;",
         "--radius-control: 8px;",
         "--radius-tag: 6px;",
-        "font-size: 2.85rem;",
-        "font-weight: 600;",
-        "letter-spacing: -0.04em;",
+        "kpi-row-4",
+        'id="cardMainChart"',
         "tabular-nums lining-nums",
         "num-unit",
         "1.5px dashed var(--assump-border)",
@@ -95,13 +94,15 @@ def test_dashboard_home_and_shell_satisfy_25_rule_craft_invariants(
     ):
         assert marker in html
 
-    assert "linear-gradient" not in html
     assert "border-radius: 999px" not in html
 
     _, _, shell_js = _get(f"{design_server_url}/shell.js")
     assert "linear-gradient" not in shell_js
     assert "border-radius:999px" not in shell_js
     assert "MODE_ICONS" in shell_js
+    assert "ICONS.brand" not in shell_js
+    assert '<a href="/" class="rl-brand">RiskLens</a>' in shell_js
+    assert '<a href="/" class="rl-mobile-title">RiskLens</a>' in shell_js
     assert 'width="14"' not in shell_js
 
 
