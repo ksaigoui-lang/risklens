@@ -39,13 +39,6 @@
     layers: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2L2 5.5 8 9l6-3.5L8 2z"/><path d="M2 8.5L8 12l6-3.5"/><path d="M2 11.5L8 15l6-3.5"/></svg>',
   };
 
-  /* Distinct non-color state icons (12x12, stroke-width 1.6) */
-  const MODE_ICONS = {
-    demo: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2l5.5 3v6L8 14l-5.5-3V5L8 2z"/><path d="M8 8l5.5-3M8 8v6M8 8L2.5 5"/></svg>',
-    market: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 11l3.5-4 3 2.5L14 3.5"/><path d="M10.5 3.5H14V7"/></svg>',
-    local: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>',
-  };
-
   function detectActiveNav() {
     const attr = document.body && document.body.getAttribute("data-rl-nav");
     if (attr) return attr;
@@ -107,13 +100,12 @@
   }
 
   function updateShellModeBadges(mode, label) {
-    const iconSvg = MODE_ICONS[mode] || MODE_ICONS.demo;
     const badges = [
       document.getElementById("rlShellModeBadge"),
       document.getElementById("rlShellModeBadgeMobile"),
     ].filter(Boolean);
     badges.forEach((node) => {
-      node.innerHTML = iconSvg + "<span>" + label + "</span>";
+      node.textContent = label;
       node.className = "rl-shell-badge" + (mode ? " is-" + mode : "");
     });
   }
@@ -227,7 +219,7 @@
         '<span class="rl-env-tag">LOCAL</span>' +
       "</div>" +
       '<div class="rl-sidebar-mode">' +
-        '<span class="rl-shell-badge" id="rlShellModeBadge">' + MODE_ICONS.demo + "<span>合成デモ</span></span>" +
+        '<span class="rl-shell-badge" id="rlShellModeBadge">合成デモ</span>' +
       "</div>" +
       '<div class="rl-nav-list" role="navigation" aria-label="画面切替">' +
         navHtml +
@@ -243,7 +235,7 @@
         '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg>' +
       "</div>" +
       '<a href="/" class="rl-mobile-title">RiskLens</a>' +
-      '<span class="rl-shell-badge" id="rlShellModeBadgeMobile">' + MODE_ICONS.demo + "<span>合成デモ</span></span>";
+      '<span class="rl-shell-badge" id="rlShellModeBadgeMobile">合成デモ</span>';
 
     document.body.appendChild(backdrop);
     document.body.appendChild(sidebar);

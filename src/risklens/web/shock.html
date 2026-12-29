@@ -1838,7 +1838,7 @@
 
         // 99% VaR / ES Reference
         el.badgeVar99Warn.textContent = v99.is_thin_sample
-          ? "⚠ サンプル薄（" + v99.tail_obs_count.toFixed(1) + "件相当）"
+          ? "サンプル薄（" + v99.tail_obs_count.toFixed(1) + "件相当）"
           : "最悪 " + v99.tail_obs_count.toFixed(1) + "件相当";
         el.valVar99Jpy.textContent = "VaR " + formatJpy(v99.var_jpy, false) + "（" + formatPercent(v99.var_rate, false) + "）";
         el.valEs99Jpy.textContent = "99% ES：" + formatJpy(v99.es_jpy, false) + "（" + formatPercent(v99.es_rate, false) + "）";
@@ -2034,7 +2034,7 @@
 
         el.btEqKupiecBadge.className = eq.kupiec_reject_5pct ? "badge badge-warn" : "badge badge-hist";
         el.btEqKupiecBadge.textContent = eq.kupiec_reject_5pct
-          ? "⚠ 5%水準棄却 (p=" + eq.kupiec_p_value.toFixed(3) + ")"
+          ? "5%水準棄却 (p=" + eq.kupiec_p_value.toFixed(3) + ")"
           : "Kupiec p=" + eq.kupiec_p_value.toFixed(3);
         el.btEqBreachCount.textContent =
           "超過 " + eq.exceedance_count + "日 / " + eq.evaluation_days + "日（" +
@@ -2046,7 +2046,7 @@
 
         el.btEwmaKupiecBadge.className = ew.kupiec_reject_5pct ? "badge badge-warn" : "badge badge-hist";
         el.btEwmaKupiecBadge.textContent = ew.kupiec_reject_5pct
-          ? "⚠ 5%水準棄却 (p=" + ew.kupiec_p_value.toFixed(3) + ")"
+          ? "5%水準棄却 (p=" + ew.kupiec_p_value.toFixed(3) + ")"
           : "Kupiec p=" + ew.kupiec_p_value.toFixed(3);
         el.btEwmaBreachCount.textContent =
           "超過 " + ew.exceedance_count + "日 / " + ew.evaluation_days + "日（" +

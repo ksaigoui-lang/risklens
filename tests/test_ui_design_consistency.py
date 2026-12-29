@@ -88,22 +88,28 @@ def test_dashboard_home_and_shell_satisfy_25_rule_craft_invariants(
         "tabular-nums lining-nums",
         "num-unit",
         "1.5px dashed var(--assump-border)",
-        "MODE_ICONS",
         'id="valProfileDailyVol"',
         'id="valProfileMdd"',
     ):
         assert marker in html
 
     assert "border-radius: 999px" not in html
+    assert "MODE_ICONS" not in html
+    assert "⚠" not in html
+    assert "⚡" not in html
 
     _, _, shell_js = _get(f"{design_server_url}/shell.js")
     assert "linear-gradient" not in shell_js
     assert "border-radius:999px" not in shell_js
-    assert "MODE_ICONS" in shell_js
+    assert "MODE_ICONS" not in shell_js
     assert "ICONS.brand" not in shell_js
     assert '<a href="/" class="rl-brand">RiskLens</a>' in shell_js
     assert '<a href="/" class="rl-mobile-title">RiskLens</a>' in shell_js
     assert 'width="14"' not in shell_js
+
+    _, _, shock_html = _get(f"{design_server_url}/shock")
+    assert "⚠" not in shock_html
+    assert "⚡" not in shock_html
 
 
 def test_all_six_pages_load_unified_theme_and_shell_with_zero_external_frameworks(
