@@ -721,6 +721,8 @@ def _classify_index_error(exc: Exception) -> str:
         return "通信タイムアウト"
     if any(tok in msg for tok in ("connection", "network", "dns", "nameresolution", "urlopen", "failed to perform", "offline")):
         return "通信失敗"
+    if any(tok in msg for tok in ("possibly delisted", "not found", "no timezone found", "404")):
+        return "Yahoo未提供"
     if any(tok in msg for tok in ("at least 2", "no prices", "empty", "insufficient")):
         return "データ不足"
     return "通信失敗"
