@@ -125,7 +125,8 @@ def _convert(row, columns, section, line):
         raise _Invalid("通貨が未対応・空欄または商品区分と不一致")
     value = _amount(data.get("value", ""), "評価額")
     if kind == "fund":
-        return dict(symbol=f"FUND-CASH-{line}", name="投信相当額", asset_class=AssetClass.JPY_CASH.value,
+        return dict(symbol=f"FUND-CASH-{line}", name=name or data.get("combined") or "投信相当額",
+                    asset_class=AssetClass.JPY_CASH.value,
                     currency=currency, market_value_native=value)
     if not name or not (us if kind == "us" else jp):
         raise _Invalid("銘柄コードまたは銘柄名が不正")
@@ -199,7 +200,7 @@ def read_broker_csv(path, broker="sbi"):
             item = _convert(row, columns, section, line)
             if item["asset_class"] == AssetClass.JPY_CASH.value:
                 result.cash_equivalents.append(item)
-                result.warnings.append(WarningRow(line, "投資信託は評価額のみ現金同等・価格取得対象外"))
+                result.warnings.append(WarningRow(line, "投資信託は分離。指数近似を指定しない場合は価格取得対象外"))
             elif item["symbol"] in seen:
                 raise _Invalid("同一銘柄の重複。口座別明細の合算を確認してください")
             else:
