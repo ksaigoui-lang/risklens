@@ -1165,6 +1165,9 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                 hist_dict,
                 compound_stress_dict=compound_dict,
                 backtest_dict=bt_dict,
+                customer_name=payload.get("customer_name"),
+                include_customer_name=bool(payload.get("include_customer_name", False)),
+                client_memo=payload.get("client_memo"),
             )
             fname = "risklens-report-demo.md" if result.is_demo else "risklens-report-local.md"
             self._send_markdown(md_text, filename=fname)

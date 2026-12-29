@@ -232,7 +232,7 @@
         navHtml +
       "</div>" +
       '<div class="rl-sidebar-foot">' +
-        "ループバック限定（127.0.0.1）<br>過去データと前提条件のみ表示" +
+        "ループバック限定（127.0.0.1）<br>過去データに基づく分析であり、将来の成果を保証しません" +
       "</div>";
 
     const mobileBar = document.createElement("div");

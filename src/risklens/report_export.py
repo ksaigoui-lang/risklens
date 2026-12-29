@@ -12,6 +12,7 @@ from typing import Any, Mapping, Optional
 
 import numpy as np
 
+from risklens.client_profiles import PAST_DATA_DISCLAIMER
 from risklens.jpy_returns import AlignedJpyReturnPanel
 
 
@@ -86,6 +87,9 @@ def render_risk_report_markdown(
     compound_stress_dict: Optional[Mapping[str, Any]] = None,
     backtest_dict: Optional[Mapping[str, Any]] = None,
     holding_betas: Optional[Mapping[str, Optional[float]]] = None,
+    customer_name: Optional[str] = None,
+    include_customer_name: bool = False,
+    client_memo: Optional[str] = None,
 ) -> str:
     """Render current shock + historical VaR/ES + risk contribution + beta + assumptions to Markdown."""
     is_demo = bool(shock_dict.get("is_demo", True))
@@ -97,29 +101,53 @@ def render_risk_report_markdown(
     mdd = historical_risk_dict["max_drawdown"]
     rc = historical_risk_dict["risk_contribution"]
 
+    clean_customer_name = (
+        customer_name.strip()
+        if include_customer_name and isinstance(customer_name, str) and customer_name.strip()
+        else None
+    )
+    clean_memo = (
+        " ".join(client_memo.strip().splitlines())
+        if isinstance(client_memo, str) and client_memo.strip()
+        else None
+    )
+
+    title = (
+        f"# RiskLens リスク分析レポート（{clean_customer_name}）"
+        if clean_customer_name is not None
+        else "# RiskLens リスク分析レポート"
+    )
     lines: list[str] = [
-        "# RiskLens リスク分析レポート",
+        title,
         "",
     ]
     if is_demo:
         lines.append(
             "> **データ区分: 合成デモデータ（架空）** — 実保有・口座実績ではありません。"
             "過去データおよび仮定シナリオの可視化であり、将来の予測や投資推奨ではありません。"
+            f"{PAST_DATA_DISCLAIMER}"
         )
     else:
         lines.append(
             "> **取り扱い注意（ローカル保存専用・実保有データ）** — 本ファイルにはローカル入力の保有情報が含まれます。"
             "手元のローカル環境でのみ保管し、公開リポジトリ（git）には絶対に含めないでください。"
             "過去データおよび仮定シナリオの可視化であり、将来の予測や投資推奨ではありません。"
+            f"{PAST_DATA_DISCLAIMER}"
         )
     lines.append("")
 
     # 1. Assumptions & Metadata
     usdjpy_str = f"{float(shock_dict['usdjpy']):.2f} 円/USD" if shock_dict.get("usdjpy") is not None else "不要（米国株なし）"
-    lines.extend([
+    section1_lines = [
         "## 1. 前提条件・評価基準",
         "",
         f"- **データ区分**: {'合成デモデータ' if is_demo else 'ローカル入力（実保有）'}",
+    ]
+    if clean_customer_name is not None:
+        section1_lines.append(f"- **対象顧客**: {clean_customer_name}")
+    if clean_memo is not None:
+        section1_lines.append(f"- **顧客メモ**: {clean_memo}")
+    section1_lines.extend([
         f"- **評価日時**: {shock_dict.get('valuation_as_of', '—')}",
         f"- **基準評価総額**: {_fmt_jpy(summary.get('total_base_value_jpy'))}",
         f"- **基準 USD/JPY レート**: {usdjpy_str}",
@@ -128,6 +156,7 @@ def render_risk_report_markdown(
         "- **無リスク金利・制約**: 過去 VaR/ES は定数ウェイト・為替ヘッジなし・年率換算 252 日・無リスク金利 0% 基準",
         "",
     ])
+    lines.extend(section1_lines)
 
     # 2. Shock Scenario (Stage 1)
     lines.extend([
@@ -228,7 +257,12 @@ def render_risk_report_markdown(
     return "\n".join(lines)
 
 
-def render_optimization_report_markdown(opt_dict: Mapping[str, Any]) -> str:
+def render_optimization_report_markdown(
+    opt_dict: Mapping[str, Any],
+    *,
+    customer_name: Optional[str] = None,
+    include_customer_name: bool = False,
+) -> str:
     """Render allocation comparison screen metrics and assumptions into Markdown."""
     a = opt_dict.get("assumptions", {})
     rf = opt_dict.get("risk_free", {})
@@ -242,13 +276,28 @@ def render_optimization_report_markdown(opt_dict: Mapping[str, Any]) -> str:
     if opt_dict.get("include_current"):
         plan_defs.append(("current", "現在（仮）"))
 
+    clean_customer_name = (
+        customer_name.strip()
+        if include_customer_name and isinstance(customer_name, str) and customer_name.strip()
+        else None
+    )
+    title = (
+        f"# RiskLens 仮想ポートフォリオ配分比較レポート（{clean_customer_name}）"
+        if clean_customer_name is not None
+        else "# RiskLens 仮想ポートフォリオ配分比較レポート"
+    )
+
     lines = [
-        "# RiskLens 仮想ポートフォリオ配分比較レポート",
+        title,
         "",
-        "> **仮想試算（実保有なし）** — 過去データに基づく可視化であり、将来のリターン予測や投資推奨ではありません。",
+        f"> **仮想試算（実保有なし）** — 過去データに基づく可視化であり、将来のリターン予測や投資推奨ではありません。{PAST_DATA_DISCLAIMER}",
         "",
         "## 1. 前提条件",
         "",
+    ]
+    if clean_customer_name is not None:
+        lines.append(f"- **対象顧客**: {clean_customer_name}")
+    lines.extend([
         f"- **データ区分**: {opt_dict.get('mode_label')}（{opt_dict.get('source_label')}）",
         f"- **推定期間**: {opt_dict.get('start')} 〜 {opt_dict.get('end')}（共通 {opt_dict.get('n_observations')} 営業日・欠損除外 {opt_dict.get('dropped_missing_days')} 日）",
         f"- **年率換算・元本**: {a.get('annualization_factor', 252)} 日・仮想元本 {_fmt_jpy(a.get('base_jpy', 1_000_000))}（為替ヘッジなし）",
@@ -259,7 +308,7 @@ def render_optimization_report_markdown(opt_dict: Mapping[str, Any]) -> str:
         "",
         "| 配分案 | " + " | ".join(str(lbl) for lbl in labels) + " | 上限到達銘柄 |",
         "| --- | " + " | ".join(["---:"] * len(labels)) + " | --- |",
-    ]
+    ])
     for key, label in plan_defs:
         p = opt_dict[key]
         w_cells = [
