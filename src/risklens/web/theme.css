@@ -39,9 +39,9 @@
   --rl-error-border: #dc2626;
   --rl-error-ink: #991b1b;
 
-  /* Typography: Quiet Japanese UI + Crisp Bold Geometric Tabular Numerals */
-  --rl-font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
-  --rl-font-num: "Helvetica Neue", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Inter", "Arial", sans-serif;
+  /* Typography: DIN Alternate (owner-selected for numerals & Latin UI) + quiet Japanese fallback */
+  --rl-font-ui: "DIN Alternate", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+  --rl-font-num: "DIN Alternate", "DIN Condensed", "Helvetica Neue", "SF Pro Display", sans-serif;
 
   /* Size-differentiated Radii (never capsule-everywhere) */
   --rl-radius-card: 16px;
