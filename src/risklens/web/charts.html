@@ -13,7 +13,19 @@ aside{background:#fffdf7;border:1.5px dashed #d97706;font-size:14px}
 canvas{display:block;width:100%;height:135px}canvas:first-of-type#price{height:240px}
 output{display:block;overflow-wrap:anywhere;margin:14px 0;font-weight:600;color:#4f4d64}
 nav{font-size:13px}label{cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:44px}small{color:#64627a}
-@media(max-width:600px){form{flex-direction:column;align-items:stretch}input,button{width:100%}}
+.detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:8px}
+.val-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:8px}
+.metric-box{background:#f8f8fb;border:1px solid #e6e8f0;border-radius:10px;padding:12px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.metric-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:12px;color:#616478}
+.metric-val{font-family:"DIN Alternate","Helvetica Neue",sans-serif;font-size:20px;font-weight:700;letter-spacing:-0.03em;color:#111318;font-variant-numeric:tabular-nums}
+.metric-unavail{font-size:13px;font-weight:500;color:#616478}
+.gauge-track{position:relative;height:6px;border-radius:4px;background:#e6e8f0;overflow:visible}
+.gauge-fill{height:100%;border-radius:4px;background:#6d5ce7}
+.gauge-dot{position:absolute;top:50%;width:10px;height:10px;border-radius:50%;background:#6d5ce7;border:2px solid #ffffff;transform:translate(-50%,-50%)}
+.gauge-scale{display:flex;justify-content:space-between;font-size:11px;color:#616478;font-variant-numeric:tabular-nums}
+.metric-note{font-size:12px;color:#616478;line-height:1.4}
+@media(max-width:760px){.val-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){form{flex-direction:column;align-items:stretch}input,button{width:100%}.detail-grid,.val-grid{grid-template-columns:1fr}}
 </style>
 <header><b>RiskLens</b><small>過去データ ｜ 日次終値</small><!--portfolio--></header>
 <h1>個別銘柄の推移</h1>
@@ -22,6 +34,8 @@ nav{font-size:13px}label{cursor:pointer;display:inline-flex;align-items:center;g
 <output aria-live="polite"></output>
 <main hidden>
 <section><h2 id="title"></h2><nav></nav><canvas id="price"></canvas></section>
+<section id="stretchSection"><h2>価格位置・Stretch ゲージ（過去終値ベース）</h2><div id="stretchGrid" class="detail-grid"></div></section>
+<section id="valuationSection"><h2 id="valuationTitle">バリュエーション・過去分布位置（実績・公開データ）</h2><div id="valuationGrid" class="val-grid"></div></section>
 <section><h2 id="loss"></h2><canvas id="dd"></canvas></section>
 <section><h2 id="strength"></h2><canvas id="rsi"></canvas></section>
 </main>
@@ -46,6 +60,73 @@ function draw(){
 }
 $('nav').onchange=draw;
 window.onresize=draw;
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v))}
+function renderStretch(st){
+  const grid=$('#stretchGrid');
+  if(!st){grid.innerHTML='';return}
+  const specs=[
+    {key:'rsi14',label:'RSI（14日）',min:0,max:100,lo:'0',mid:'50',hi:'100',fmt:v=>v.toFixed(1)},
+    {key:'sma200_gap_pct',label:'200日線乖離率',min:-30,max:30,lo:'-30%',mid:'0%',hi:'+30%',fmt:v=>(v>0?'+':v<0?'−':'±')+Math.abs(v).toFixed(1)+'%'},
+    {key:'percent_b',label:'ボリンジャー %B（20日）',min:0,max:1,lo:'0.0',mid:'0.5',hi:'1.0',fmt:v=>v.toFixed(2)},
+    {key:'z20',label:'20日リターン zスコア',min:-3,max:3,lo:'-3σ',mid:'0',hi:'+3σ',fmt:v=>(v>0?'+':v<0?'−':'±')+Math.abs(v).toFixed(2)+'σ'},
+  ];
+  grid.innerHTML=specs.map(sp=>{
+    const item=st[sp.key]||{value:null,status:'取得不可'};
+    if(item.value===null||item.value===undefined||!Number.isFinite(Number(item.value))){
+      return '<div class="metric-box"><div class="metric-head"><span>'+esc(sp.label)+'</span><span>'+esc(item.status||'取得不可')+'</span></div><div class="metric-unavail">取得不可</div><div class="metric-note">理由：'+esc(item.status||'算出不可')+'</div></div>';
+    }
+    const v=Number(item.value);
+    const pct=clamp(((v-sp.min)/(sp.max-sp.min))*100,0,100);
+    return '<div class="metric-box">'
+      +'<div class="metric-head"><span>'+esc(sp.label)+'</span><span>過去終値</span></div>'
+      +'<div class="metric-val">'+esc(sp.fmt(v))+'</div>'
+      +'<div class="gauge-track"><div class="gauge-fill" style="width:'+pct.toFixed(1)+'%"></div><div class="gauge-dot" style="left:'+pct.toFixed(1)+'%"></div></div>'
+      +'<div class="gauge-scale"><span>'+esc(sp.lo)+'</span><span>'+esc(sp.mid)+'</span><span>'+esc(sp.hi)+'</span></div>'
+      +'</div>';
+  }).join('');
+}
+function renderValuation(val){
+  const grid=$('#valuationGrid');
+  if(!val||!val.metrics){grid.innerHTML='';return}
+  $('#valuationTitle').textContent='バリュエーション・過去分布位置'+(val.as_of?'（'+val.as_of+' 時点）':'');
+  const specs=[
+    {key:'per',label:'PER（実績）',unit:'倍',digits:1},
+    {key:'provider_per',label:'予想PER',unit:'倍',digits:1},
+    {key:'pbr',label:'PBR',unit:'倍',digits:2},
+    {key:'psr',label:'PSR',unit:'倍',digits:2},
+    {key:'dividend_yield_pct',label:'配当利回り',unit:'%',digits:2},
+    {key:'fcf_yield_pct',label:'FCF利回り',unit:'%',digits:2},
+  ];
+  grid.innerHTML=specs.map(sp=>{
+    const m=val.metrics[sp.key]||{value:null,percentile:null,status:'取得不可',history_count:0};
+    if(m.value===null||m.value===undefined||!Number.isFinite(Number(m.value))){
+      return '<div class="metric-box"><div class="metric-head"><span>'+esc(sp.label)+'</span><span>取得不可</span></div><div class="metric-unavail">—</div><div class="metric-note">理由：'+esc(m.status||'取得不可')+'</div></div>';
+    }
+    const valStr=Number(m.value).toFixed(sp.digits)+' '+sp.unit;
+    const hasPct=m.status==='ok'&&m.percentile!==null&&Number.isFinite(Number(m.percentile));
+    let distHtml='';
+    if(hasPct){
+      const p=clamp(Number(m.percentile),0,100);
+      const n=Number(m.history_count||0);
+      let posLabel;
+      if(n>0&&n<=8){
+        const below=Math.round((p/100)*n);
+        const rankFromHigh=Math.max(1,Math.min(n+1,n-below+1));
+        posLabel='過去'+n+'四半期中 '+rankFromHigh+'位（'+Math.round(p)+'%点）';
+      }else{
+        posLabel='過去'+n+'期中 '+Math.round(p)+'%点';
+      }
+      const span=(m.history_start&&m.history_end)?'（'+m.history_start+'〜'+m.history_end+'）':'';
+      distHtml='<div class="gauge-track"><div class="gauge-fill" style="width:'+p.toFixed(1)+'%"></div><div class="gauge-dot" style="left:'+p.toFixed(1)+'%"></div></div>'
+        +'<div class="metric-note">'+esc(posLabel+span)+'</div>';
+    }else{
+      const cntNote=m.history_count?'（履歴 '+m.history_count+' 件）':'';
+      distHtml='<div class="metric-note">過去分布位置：'+esc((m.status||'取得不可')+cntNote)+'</div>';
+    }
+    return '<div class="metric-box"><div class="metric-head"><span>'+esc(sp.label)+'</span><span>実績値</span></div><div class="metric-val">'+esc(valStr)+'</div>'+distHtml+'</div>';
+  }).join('');
+}
 $('form').onsubmit=async e=>{
   e.preventDefault();
   const ticker=$('input').value.trim().toUpperCase();
@@ -53,7 +134,10 @@ $('form').onsubmit=async e=>{
   $('button').disabled=true;
   $('output').textContent='取得中…';
   try{
-    const data=await (await fetch('/history?ticker='+encodeURIComponent(ticker))).json();
+    const [data, detail]=await Promise.all([
+      fetch('/history?ticker='+encodeURIComponent(ticker)).then(r=>r.json()),
+      fetch('/api/stock-detail?ticker='+encodeURIComponent(ticker)).then(r=>r.ok?r.json():null).catch(()=>null),
+    ]);
     if(data.error)throw Error(data.error);
     rows=data.map(r=>({...r,pct:100*r.drawdown}));
     const last=rows.at(-1);
@@ -61,6 +145,8 @@ $('form').onsubmit=async e=>{
     $('#title').textContent='終値　'+last.close.toFixed(2)+(ticker.endsWith('.T')?' 円':' USD　／　'+last.jpy.toFixed(2)+' 円');
     $('#loss').textContent='円建てドローダウン　'+last.pct.toFixed(2)+' %';
     $('#strength').textContent='RSI（14日）　'+(last.rsi?.toFixed(1)??'—');
+    renderStretch(detail&&detail.stretch);
+    renderValuation(detail&&detail.valuation);
     $('main').hidden=false;
     draw();
   }catch(err){$('output').textContent='取得エラー　'+err.message}

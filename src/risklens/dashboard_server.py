@@ -59,6 +59,8 @@ from risklens.report_export import (
 )
 from risklens.risk_metrics import compute_historical_risk_report, historical_risk_to_dict
 from risklens.rolling_comparison import RollingComparison
+from risklens.stretch import stretch as compute_stretch
+from risklens.valuation import ValuationSource, YahooMetrics, valuation as compute_valuation
 from risklens.shock import (
     AssetClass,
     DataMode,
@@ -798,6 +800,59 @@ def build_market_index_strip(
     }
 
 
+def build_stock_detail_payload(
+    ticker: str,
+    *,
+    price_source: Optional[PriceSource] = None,
+    valuation_source: Optional[ValuationSource] = None,
+) -> dict[str, Any]:
+    """Build stock-detail stretch & valuation payload using existing `stretch` and `valuation` layers."""
+    sym = (ticker or "").strip().upper()
+    if not sym:
+        raise ValueError("ティッカーを指定してください")
+
+    if sym == "DEMO":
+        demo_src = DemoChartSource()
+        prices, _ = load_prices(demo_src, ["DEMO"], "2024-01-01", "2027-01-01", include_fx=False)
+        close = prices["DEMO"].dropna()
+        stretch_data = compute_stretch(close)
+        val_metrics = {
+            k: {
+                "value": None,
+                "percentile": None,
+                "status": "合成デモ（公開財務データなし）",
+                "history_count": 0,
+                "history_start": None,
+                "history_end": None,
+            }
+            for k in ("per", "provider_per", "pbr", "psr", "dividend_yield_pct", "fcf_yield_pct")
+        }
+        return {
+            "ticker": "DEMO",
+            "is_demo": True,
+            "as_of": pd.Timestamp(close.index[-1]).strftime("%Y-%m-%d") if len(close) else None,
+            "n_sessions": int(len(close)),
+            "stretch": stretch_data,
+            "valuation": {"as_of": None, "metrics": val_metrics},
+        }
+
+    p_src: PriceSource = price_source if price_source is not None else default_market_source()
+    v_src: ValuationSource = valuation_source if valuation_source is not None else YahooMetrics()
+    req_start, req_end = chart_period()
+    prices, _ = load_prices(p_src, [sym], req_start, req_end, include_fx=False)
+    close = prices[sym].dropna()
+    stretch_data = compute_stretch(close)
+    val_data = compute_valuation(v_src, sym)
+    return {
+        "ticker": sym,
+        "is_demo": False,
+        "as_of": pd.Timestamp(close.index[-1]).strftime("%Y-%m-%d") if len(close) else None,
+        "n_sessions": int(len(close)),
+        "stretch": stretch_data,
+        "valuation": val_data,
+    }
+
+
 class DashboardRequestHandler(BaseHTTPRequestHandler):
     """Loopback-only HTTP handler for the unified RiskLens dashboard."""
 
@@ -843,6 +898,10 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
     @property
     def _index_source(self) -> Optional[PriceSource]:
         return getattr(self.server, "index_source", None)
+
+    @property
+    def _valuation_source(self) -> Optional[ValuationSource]:
+        return getattr(self.server, "valuation_source", None)
 
     def _get_market_index_strip_payload(self) -> dict[str, Any]:
         injected = self._index_source
@@ -993,6 +1052,16 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
 
             if path == "/api/market-indices":
                 self._send_json(HTTPStatus.OK, self._get_market_index_strip_payload())
+                return
+
+            if path == "/api/stock-detail":
+                ticker = query.get("ticker", [""])[0]
+                detail = build_stock_detail_payload(
+                    ticker,
+                    price_source=self._market_source,
+                    valuation_source=self._valuation_source,
+                )
+                self._send_json(HTTPStatus.OK, detail)
                 return
 
             if path == "/api/initial":
@@ -1224,6 +1293,7 @@ def create_dashboard_server(
     local_bundle: Optional[LocalPortfolioBundle] = None,
     market_source: Optional[PriceSource] = None,
     index_source: Optional[PriceSource] = None,
+    valuation_source: Optional[ValuationSource] = None,
     rf_fetcher: Any = None,
     holdings_store_path: Optional[str | Path] = DEFAULT_HOLDINGS_STORE_PATH,
 ) -> ThreadingHTTPServer:
@@ -1247,6 +1317,7 @@ def create_dashboard_server(
     server.holdings_store_path = resolved_store_path  # type: ignore[attr-defined]
     server.market_source = market_source  # type: ignore[attr-defined]
     server.index_source = index_source  # type: ignore[attr-defined]
+    server.valuation_source = valuation_source  # type: ignore[attr-defined]
     server._index_strip_cache = None  # type: ignore[attr-defined]
     server.rf_fetcher = rf_fetcher  # type: ignore[attr-defined]
     return server
