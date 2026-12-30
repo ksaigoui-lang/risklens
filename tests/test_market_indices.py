@@ -9,14 +9,19 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from risklens.jpx import JpxTopixQuote, parse_jpx_topix_text
+from risklens.jpx import JpxFormatError, JpxTopixQuote, parse_jpx_topix_text
 from risklens.market_indices import (
+    INDEX_ERROR_LABELS,
     MARKET_INDEX_SPARKLINE_DAYS,
+    IndexErrorCategory,
     JpxTopixIndexProvider,
     PriceSourceIndexProvider,
+    SameDayIndexCache,
+    classify_index_error,
     fetch_market_index_strip,
 )
 from risklens.network_guard import block_network
+from risklens.prices import PriceError
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "jpx" / "indices_stock_price3_sample.txt"
 JST = timezone(timedelta(hours=9))
@@ -167,3 +172,70 @@ def test_providers_share_common_interface_and_never_zero_fill_on_failure() -> No
 
     assert by_key["nasdaq"]["available"] is True
     assert by_key["nikkei"]["available"] is True
+
+
+def test_same_day_index_cache_preloads_at_startup_and_skips_refetch_same_day() -> None:
+    """起動時プリロードで1回取得し、同一日（JST）内の再取得を行わないこと。"""
+    current_dt = [datetime(2026, 12, 30, 9, 0, 0, tzinfo=JST)]
+    fetch_count = [0]
+
+    def _fetcher() -> dict:
+        fetch_count[0] += 1
+        return {
+            "basis": "daily_close",
+            "fetched_at": current_dt[0].isoformat(timespec="seconds"),
+            "indices": [],
+        }
+
+    with block_network():
+        cache = SameDayIndexCache(_fetcher, now_fn=lambda: current_dt[0], preload=True)
+        assert fetch_count[0] == 1
+        assert cache.cached_date == datetime(2026, 12, 30, tzinfo=JST).date()
+
+        # Same day later in evening -> cache hit, no re-fetch
+        current_dt[0] = datetime(2026, 12, 30, 23, 59, 59, tzinfo=JST)
+        hit = cache.get()
+        assert fetch_count[0] == 1
+        assert hit["cache_hit"] is True
+        assert hit["cache_date"] == "2026-12-30"
+        assert hit["fetched_at"] == "2026-12-30T09:00:00+09:00"
+
+        # Next JST calendar day -> re-fetches once
+        current_dt[0] = datetime(2026, 12, 31, 0, 0, 1, tzinfo=JST)
+        refreshed = cache.get()
+        assert fetch_count[0] == 2
+        assert refreshed["cache_hit"] is False
+        assert refreshed["cache_date"] == "2026-12-31"
+        assert refreshed["fetched_at"] == "2026-12-31T00:00:01+09:00"
+
+        # Subsequent call on new day -> cache hit again
+        again = cache.get()
+        assert fetch_count[0] == 2
+        assert again["cache_hit"] is True
+
+
+@pytest.mark.parametrize(
+    ("exc", "expected_cat", "expected_label"),
+    [
+        (ModuleNotFoundError("No module named 'yfinance'"), IndexErrorCategory.MISSING_DEPENDENCY, "未導入"),
+        (PriceError("YahooSource ^GSPC: No module named 'yfinance'"), IndexErrorCategory.MISSING_DEPENDENCY, "未導入"),
+        (JpxFormatError("missing MainStockIndex.Topix"), IndexErrorCategory.FORMAT, "形式変更"),
+        (UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid"), IndexErrorCategory.FORMAT, "形式変更"),
+        (PriceError("at least 2 daily closes required"), IndexErrorCategory.FORMAT, "形式変更"),
+        (PriceError("YahooSource ^GSPC: duplicate dates or no prices"), IndexErrorCategory.FORMAT, "形式変更"),
+        (TimeoutError("timed out"), IndexErrorCategory.NETWORK, "通信失敗"),
+        (ConnectionError("DNS resolution failed"), IndexErrorCategory.NETWORK, "通信失敗"),
+        (PriceError("HTTP Error 404: Not Found"), IndexErrorCategory.NETWORK, "通信失敗"),
+    ],
+)
+def test_classify_index_error_unifies_three_canonical_categories(
+    exc: Exception,
+    expected_cat: IndexErrorCategory,
+    expected_label: str,
+) -> None:
+    """取得層エラーが『通信失敗・形式変更・未導入』の3分類に統一されること。"""
+    cat, label = classify_index_error(exc)
+    assert cat is expected_cat
+    assert label == expected_label
+    assert INDEX_ERROR_LABELS[cat] == expected_label
+

@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from enum import Enum
+import threading
 from typing import Any, Callable, Mapping, Optional, Protocol
 import urllib.error
 
@@ -100,16 +102,39 @@ class MarketIndexProvider(Protocol):
         ...
 
 
-def _format_jst_iso(dt: datetime) -> str:
+class IndexErrorCategory(str, Enum):
+    """Unified error classification across market index fetchers (yfinance & JPX)."""
+
+    NETWORK = "network"
+    FORMAT = "format"
+    MISSING_DEPENDENCY = "missing_dependency"
+
+
+INDEX_ERROR_LABELS: dict[IndexErrorCategory, str] = {
+    IndexErrorCategory.NETWORK: "通信失敗",
+    IndexErrorCategory.FORMAT: "形式変更",
+    IndexErrorCategory.MISSING_DEPENDENCY: "未導入",
+}
+
+
+def _to_jst_datetime(dt: datetime) -> datetime:
     if dt.tzinfo is None:
-        resolved = dt.replace(tzinfo=JST)
-    else:
-        resolved = dt.astimezone(JST)
-    return resolved.isoformat(timespec="seconds")
+        return dt.replace(tzinfo=JST)
+    return dt.astimezone(JST)
 
 
-def _classify_fetch_error(exc: Exception) -> tuple[str, str]:
-    """Classify an acquisition exception into `(error_category, reason_label)`."""
+def _format_jst_iso(dt: datetime) -> str:
+    return _to_jst_datetime(dt).isoformat(timespec="seconds")
+
+
+def classify_index_error(exc: Exception) -> tuple[IndexErrorCategory, str]:
+    """Classify an acquisition exception into `(IndexErrorCategory, Japanese label)`.
+
+    Unified across yfinance (`PriceSource`) and JPX (`indices_stock_price3.txt`):
+    - `IndexErrorCategory.MISSING_DEPENDENCY` -> `"未導入"`
+    - `IndexErrorCategory.FORMAT` -> `"形式変更"`
+    - `IndexErrorCategory.NETWORK` -> `"通信失敗"`
+    """
     cause = exc.__cause__ if exc.__cause__ is not None else exc
     msg = str(exc).lower()
     if (
@@ -118,15 +143,18 @@ def _classify_fetch_error(exc: Exception) -> tuple[str, str]:
         or "no module named" in msg
         or ("yfinance" in msg and "module" in msg)
     ):
-        return ("missing_dependency", "未導入")
+        cat = IndexErrorCategory.MISSING_DEPENDENCY
+        return (cat, INDEX_ERROR_LABELS[cat])
     if isinstance(exc, (JpxFormatError, UnicodeDecodeError)) or isinstance(
         cause, (JpxFormatError, UnicodeDecodeError)
     ):
-        return ("format", "形式変更")
+        cat = IndexErrorCategory.FORMAT
+        return (cat, INDEX_ERROR_LABELS[cat])
     if isinstance(exc, (urllib.error.URLError, TimeoutError, OSError)) or isinstance(
         cause, (urllib.error.URLError, TimeoutError, OSError)
     ):
-        return ("network", "通信失敗")
+        cat = IndexErrorCategory.NETWORK
+        return (cat, INDEX_ERROR_LABELS[cat])
     if any(
         tok in msg
         for tok in (
@@ -147,7 +175,8 @@ def _classify_fetch_error(exc: Exception) -> tuple[str, str]:
             "unavailable",
         )
     ):
-        return ("network", "通信失敗")
+        cat = IndexErrorCategory.NETWORK
+        return (cat, INDEX_ERROR_LABELS[cat])
     if any(
         tok in msg
         for tok in (
@@ -167,8 +196,15 @@ def _classify_fetch_error(exc: Exception) -> tuple[str, str]:
             "keyerror",
         )
     ):
-        return ("format", "形式変更")
-    return ("network", "通信失敗")
+        cat = IndexErrorCategory.FORMAT
+        return (cat, INDEX_ERROR_LABELS[cat])
+    cat = IndexErrorCategory.NETWORK
+    return (cat, INDEX_ERROR_LABELS[cat])
+
+
+def _classify_fetch_error(exc: Exception) -> tuple[str, str]:
+    category, label = classify_index_error(exc)
+    return (category.value, label)
 
 
 class PriceSourceIndexProvider:
@@ -353,3 +389,68 @@ def fetch_market_index_strip(
         "fetched_at": _format_jst_iso(now_dt),
         "indices": items,
     }
+
+
+class SameDayIndexCache:
+    """Thread-safe same-day (JST) cache for the market index strip.
+
+    - Supports startup preloading via `preload=True` (or explicit `warm_up()`).
+    - Reuses the cached payload for all calls on the same JST calendar date
+      without re-fetching from upstream providers.
+    - Automatically refreshes once the JST calendar date advances.
+    """
+
+    def __init__(
+        self,
+        fetcher: Callable[[], dict[str, Any]],
+        *,
+        now_fn: Optional[Callable[[], datetime]] = None,
+        preload: bool = False,
+    ) -> None:
+        self._fetcher = fetcher
+        self._now_fn = now_fn if now_fn is not None else (lambda: datetime.now(JST))
+        self._lock = threading.Lock()
+        self._cache_date: Optional[date] = None
+        self._cached_payload: Optional[dict[str, Any]] = None
+        if preload:
+            self.warm_up()
+
+    @property
+    def cached_date(self) -> Optional[date]:
+        with self._lock:
+            return self._cache_date
+
+    def warm_up(self) -> dict[str, Any]:
+        """Fetch and cache today's index strip at startup."""
+        return self.get()
+
+    def invalidate(self) -> None:
+        """Clear the cached payload so the next `get()` fetches fresh data."""
+        with self._lock:
+            self._cache_date = None
+            self._cached_payload = None
+
+    def get(self) -> dict[str, Any]:
+        """Return today's cached payload or fetch once if missing or stale."""
+        today = _to_jst_datetime(self._now_fn()).date()
+        with self._lock:
+            if self._cache_date == today and self._cached_payload is not None:
+                return {
+                    **self._cached_payload,
+                    "cache_date": today.isoformat(),
+                    "cache_hit": True,
+                }
+
+        fresh = self._fetcher()
+        stored = {
+            **fresh,
+            "cache_date": today.isoformat(),
+        }
+        with self._lock:
+            self._cache_date = today
+            self._cached_payload = stored
+        return {
+            **stored,
+            "cache_hit": False,
+        }
+
