@@ -1,0 +1,13 @@
+{
+"MainStockIndex":{
+"Topix":{
+"marketName":"TOPIX (東証株価指数)", "openingPrice":"3,957.87", "highPrice":"3,993.93", "lowPrice":"3,957.37", "currentPrice":"3,981.45", "previousDayComparison":"24.83", "previousDayRatio":"0.63", "RealtimeGraphURL":"https://quote.jpx.co.jp/jpxhp/main/index.aspx?F=real_index&qcode=151", "HistoricalGraphURL":"https://quote.jpx.co.jp/jpxhp/main/index.aspx?F=hist_index&qcode=151"
+},
+"JpxPrime150Index":{
+"marketName":"JPXプライム150指数", "openingPrice":"1,647.96", "highPrice":"1,664.23", "lowPrice":"1,647.70", "currentPrice":"1,659.63", "previousDayComparison":"11.57", "previousDayRatio":"0.70", "RealtimeGraphURL":"https://quote.jpx.co.jp/jpxhp/main/index.aspx?F=real_index&qcode=180", "HistoricalGraphURL":"https://quote.jpx.co.jp/jpxhp/main/index.aspx?F=hist_index&qcode=180"
+},
+"TseReitIndex":{
+"marketName":"東証REIT指数", "openingPrice":"1,800.10", "highPrice":"1,805.00", "lowPrice":"1,790.20", "currentPrice":"1,795.40", "previousDayComparison":"-4.28", "previousDayRatio":"-0.24", "RealtimeGraphURL":"https://quote.jpx.co.jp/jpxhp/main/index.aspx?F=real_index&qcode=155", "HistoricalGraphURL":"https://quote.jpx.co.jp/jpxhp/main/index.aspx?F=hist_index&qcode=155"
+}
+}
+}
