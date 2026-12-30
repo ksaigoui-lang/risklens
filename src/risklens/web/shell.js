@@ -63,6 +63,7 @@
       ".rl-main-content{order:2;flex:1;min-width:0;min-height:100%;}",
       ".rl-main-inner{max-width:1120px;margin:0 auto;padding:24px 32px 48px;}",
       "body[data-rl-page='dashboard'] .rl-main-inner{padding:0;max-width:none;}",
+      "body[data-rl-page='dashboard'] .rl-sidebar-mode{display:none;}",
       ".rl-sidebar{order:1;position:relative;width:216px;flex-shrink:0;background:#f3f4f8;border-right:1px solid #e6e8f0;display:flex;flex-direction:column;z-index:900;font-family:'SF Mono','DIN Alternate','Hiragino Sans','Hiragino Kaku Gothic ProN',monospace;letter-spacing:-0.01em;}",
       ".rl-sidebar-head{display:flex;align-items:center;justify-content:space-between;padding:16px 16px 8px;}",
       ".rl-brand{display:inline-flex;align-items:center;text-decoration:none;color:#111318;font-weight:600;font-size:18px;letter-spacing:-0.025em;min-height:44px;}",
