@@ -90,6 +90,7 @@ def render_risk_report_markdown(
     customer_name: Optional[str] = None,
     include_customer_name: bool = False,
     client_memo: Optional[str] = None,
+    weakness_diagnosis_dict: Optional[Mapping[str, Any]] = None,
 ) -> str:
     """Render current shock + historical VaR/ES + risk contribution + beta + assumptions to Markdown."""
     is_demo = bool(shock_dict.get("is_demo", True))
@@ -254,6 +255,37 @@ def render_risk_report_markdown(
     for item in shock_dict.get("excluded_factors", []):
         lines.append(f"- [除外] {item}")
     lines.append("")
+
+    # 8. Weakness diagnosis & what-if simulations (optional)
+    if weakness_diagnosis_dict:
+        lines.extend([
+            "## 8. ポートフォリオ弱点診断と改善シミュレーション（過去データ範囲）",
+            "",
+        ])
+        diag_findings = weakness_diagnosis_dict.get("findings") or []
+        if not diag_findings:
+            lines.append("- 設定しきい値を超える偏り項目は検出されませんでした。")
+            lines.append("")
+        else:
+            for idx, f in enumerate(diag_findings, start=1):
+                lines.append(
+                    f"- **{idx}. {f['title']}（{f['category']}）** — 事実: {f['fact']} ／ 解釈: {f['interpretation']}"
+                )
+            lines.append("")
+            diag_sims = weakness_diagnosis_dict.get("simulations") or []
+            if diag_sims:
+                lines.extend([
+                    "| 対象ルール | 仮想変更条件 | 変更前 95% VaR | 変更後 95% VaR | VaR 変化 |",
+                    "| --- | --- | ---: | ---: | ---: |",
+                ])
+                for s in diag_sims:
+                    lines.append(
+                        f"| `{s['rule_id']}` | {s['label']} | {_fmt_jpy(s['baseline_var_jpy'])} | "
+                        f"{_fmt_jpy(s['simulated_var_jpy'])} | "
+                        f"{_fmt_jpy(s['delta_var_jpy'], signed=True)}（{_fmt_pct(s['delta_var_rate'], signed=True, digits=1)}） |"
+                    )
+                lines.append("")
+
     return "\n".join(lines)
 
 

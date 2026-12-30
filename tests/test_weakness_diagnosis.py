@@ -22,6 +22,7 @@ from risklens.weakness_diagnosis import (
     DiagnosisThresholds,
     diagnose_portfolio_weaknesses,
     diagnosis_report_to_dict,
+    render_weakness_diagnosis_markdown,
     simulate_add_jpy_asset,
     simulate_for_finding,
     simulate_halve_top_holding,
@@ -330,4 +331,86 @@ def test_diagnosis_without_return_panel_evaluates_structural_rules_with_custom_t
     assert report.summary_metrics["usd_share"] == pytest.approx(0.60, abs=1e-12)
     assert report.summary_metrics["top_sector"] == "情報技術"
     assert report.disclaimer == PAST_DATA_DISCLAIMER
+
+
+def test_diagnosis_handles_fund_proxy_excluded_and_reordered_holdings_and_markdown_export() -> None:
+    """fund_proxy で未設定投信が除外・並び順が異なっても銘柄対応がずれず、Markdown出力に推奨表現が含まれないこと。"""
+    from risklens.fund_proxy import Benchmark, fund_risk
+    from risklens.prices import FX
+    from risklens.report_export import render_risk_report_markdown
+    from risklens.risk_metrics import compute_historical_risk_report, historical_risk_to_dict
+    from risklens.shock import DataMode, ShockScenario, calculate_shock, result_to_dict
+
+    rng = np.random.default_rng(303)
+    n = 60
+    idx = pd.bdate_range("2025-01-06", periods=n, freq="B")
+    gspc_px = 5000.0 * np.cumprod(1.0 + rng.normal(0.0, 0.018, size=n))
+    jp_px = 2000.0 * np.cumprod(1.0 + rng.normal(0.0, 0.004, size=n))
+    fx_px = 150.0 * np.cumprod(1.0 + rng.normal(0.0, 0.006, size=n))
+
+    class _Src:
+        def close(self, ticker: str, start: str, end: str) -> pd.Series:
+            mapping = {"^GSPC": gspc_px, "7203.T": jp_px, FX: fx_px}
+            return pd.Series(mapping[ticker], index=idx, dtype="float64")
+
+    # Include an unmapped fund (excluded by fund_risk) AND pass holdings in different order later
+    fund_usd = HoldingInput("FUND-CASH-1", "合成米国S&P500投信", AssetClass.JPY_CASH, 700_000.0)
+    fund_unmapped = HoldingInput("FUND-CASH-2", "未設定合成バランス投信", AssetClass.JPY_CASH, 200_000.0)
+    jp_stock = HoldingInput("7203.T", "合成国内株", AssetClass.JP_EQUITY, 300_000.0)
+
+    fr = fund_risk(
+        [fund_usd, fund_unmapped, jp_stock],
+        {"合成米国S&P500投信": Benchmark("^GSPC", currency="USD", fx_hedged=False)},
+        str(idx[0].date()),
+        str((idx[-1] + pd.Timedelta(days=1)).date()),
+        source=_Src(),
+        usdjpy_spot=150.0,
+        is_synthetic_history=True,
+    )
+    assert fr.panel is not None
+    assert len(fr.excluded_funds) == 1
+
+    # Pass holdings in reversed order including the excluded fund
+    report = diagnose_portfolio_weaknesses(
+        [jp_stock, fund_unmapped, fund_usd],
+        panel=fr.panel,
+    )
+    # Mapped unhedged USD fund (70% of active panel) is recognized as USD exposure & top holding
+    assert report.summary_metrics["top1_symbol"] == "FUND-CASH-1"
+    assert report.summary_metrics["usd_share"] == pytest.approx(0.70, abs=1e-12)
+    assert report.summary_metrics["max_rc_gap_symbol"] == "FUND-CASH-1"
+    assert any(f.rule_id == "currency_bias" for f in report.findings)
+    assert any(f.rule_id == "concentration" for f in report.findings)
+
+    # Standalone & integrated Markdown rendering
+    diag_md = render_weakness_diagnosis_markdown(report)
+    assert "事実" in diag_md
+    assert "解釈" in diag_md
+    assert PAST_DATA_DISCLAIMER in diag_md
+
+    demo = get_demo_portfolio()
+    px, fx = generate_demo_price_history()
+    shock_res = calculate_shock(
+        demo["holdings"],
+        ShockScenario(us_equity_shock=-0.10, jp_equity_shock=0.0, fx_shock=-0.05),
+        usdjpy=demo["usdjpy"],
+        data_mode=DataMode.DEMO,
+    )
+    hist_rep = compute_historical_risk_report(
+        demo["holdings"], px, usdjpy_spot=demo["usdjpy"], usdjpy_history=fx, shock_result=shock_res
+    )
+    full_md = render_risk_report_markdown(
+        result_to_dict(shock_res),
+        historical_risk_to_dict(hist_rep),
+        customer_name="合成顧客A（架空）",
+        include_customer_name=True,
+        weakness_diagnosis_dict=diagnosis_report_to_dict(report),
+    )
+    assert "## 8. ポートフォリオ弱点診断と改善シミュレーション" in full_md
+    assert PAST_DATA_DISCLAIMER in full_md
+    section8_md = full_md.split("## 8. ポートフォリオ弱点診断と改善シミュレーション", 1)[1]
+    for forbidden in FORBIDDEN_ADVICE_WORDS:
+        assert forbidden not in diag_md
+        assert forbidden not in section8_md
+
 

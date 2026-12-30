@@ -154,6 +154,62 @@ def _fmt_jpy(val: float, *, signed: bool = False) -> str:
     return f"{rounded:,}円"
 
 
+def _infer_panel_asset_class(
+    symbol: str,
+    raw_class: Optional[AssetClass],
+    panel: Optional[AlignedJpyReturnPanel],
+) -> AssetClass:
+    """Resolve effective asset class, recognizing `fund_proxy` mapped `FUND-CASH-*` holdings."""
+    base_cls = raw_class if raw_class is not None else AssetClass.JP_EQUITY
+    if (
+        panel is not None
+        and symbol.startswith("FUND-CASH-")
+        and base_cls == AssetClass.JPY_CASH
+        and symbol in panel.returns_df.columns
+    ):
+        r_jpy = panel.returns_df[symbol]
+        if (
+            symbol in panel.local_returns_df.columns
+            and float((r_jpy - panel.local_returns_df[symbol]).abs().max()) > 1e-12
+        ):
+            return AssetClass.US_EQUITY
+        if float(r_jpy.abs().max()) > 1e-12:
+            return AssetClass.JP_EQUITY
+    return base_cls
+
+
+def _align_holdings_to_panel(
+    holdings: Sequence[HoldingInput],
+    panel: AlignedJpyReturnPanel,
+) -> list[HoldingInput]:
+    """Order and filter holdings to match `panel.returns_df.columns` 1-to-1 for `compute_risk_contribution`."""
+    by_sym = {h.symbol: h for h in holdings}
+    aligned: list[HoldingInput] = []
+    for sym in panel.returns_df.columns:
+        if sym in by_sym:
+            orig = by_sym[sym]
+            eff_cls = _infer_panel_asset_class(sym, orig.asset_class, panel)
+            aligned.append(
+                HoldingInput(
+                    symbol=sym,
+                    name=orig.name,
+                    asset_class=eff_cls,
+                    market_value_native=orig.market_value_native,
+                )
+            )
+        else:
+            eff_cls = _infer_panel_asset_class(sym, None, panel)
+            aligned.append(
+                HoldingInput(
+                    symbol=sym,
+                    name=sym,
+                    asset_class=eff_cls,
+                    market_value_native=max(float(panel.base_values_jpy.get(sym, 1.0)), 1e-6),
+                )
+            )
+    return aligned
+
+
 def _compute_weights_and_classes(
     holdings: Sequence[HoldingInput],
     *,
@@ -164,13 +220,23 @@ def _compute_weights_and_classes(
     if not holdings:
         raise ValueError("保有銘柄が空のため診断できません。")
 
-    names = {h.symbol: h.name for h in holdings}
-    classes = {h.symbol: h.asset_class for h in holdings}
+    by_sym = {h.symbol: h for h in holdings}
 
     if panel is not None:
-        weights = {h.symbol: float(panel.weights[h.symbol]) for h in holdings if h.symbol in panel.weights}
+        cols = list(panel.returns_df.columns)
+        weights = {sym: float(panel.weights[sym]) for sym in cols if sym in panel.weights}
+        names = {sym: (by_sym[sym].name if sym in by_sym else sym) for sym in weights}
+        classes = {
+            sym: _infer_panel_asset_class(
+                sym, by_sym[sym].asset_class if sym in by_sym else None, panel
+            )
+            for sym in weights
+        }
         total_jpy = float(panel.total_base_value_jpy)
         return weights, names, classes, total_jpy
+
+    names = {h.symbol: h.name for h in holdings}
+    classes = {h.symbol: h.asset_class for h in holdings}
 
     base_jpy: dict[str, float] = {}
     for h in holdings:
@@ -394,7 +460,11 @@ def simulate_halve_top_holding(
     alpha: float = 0.95,
 ) -> ImprovementSimulationResult:
     """What-if simulation: halve the largest non-cash holding and move freed weight to JPY cash."""
-    classes = {h.symbol: h.asset_class for h in holdings} if holdings else {}
+    raw_classes = {h.symbol: h.asset_class for h in holdings} if holdings else {}
+    classes = {
+        s: _infer_panel_asset_class(s, raw_classes.get(s), panel)
+        for s in panel.weights
+    }
     if target_symbol is not None:
         if target_symbol not in panel.weights:
             raise ValueError(f"指定銘柄 {target_symbol!r} がパネルに存在しません。")
@@ -435,7 +505,11 @@ def simulate_add_jpy_asset(
     if delta_jpy_weight <= 0.0 or delta_jpy_weight >= 1.0:
         raise ValueError("delta_jpy_weight は (0, 1) の範囲で指定してください。")
 
-    classes = {h.symbol: h.asset_class for h in holdings}
+    raw_classes = {h.symbol: h.asset_class for h in holdings}
+    classes = {
+        s: _infer_panel_asset_class(s, raw_classes.get(s), panel)
+        for s in panel.weights
+    }
     if reduce_usd_only:
         reducible = [
             s for s in panel.weights if classes.get(s) == AssetClass.US_EQUITY and panel.weights[s] > 0.0
@@ -789,7 +863,8 @@ def diagnose_portfolio_weaknesses(
     max_rc_gap: Optional[float] = None
     max_rc_gap_symbol: Optional[str] = None
     if panel is not None:
-        rc = compute_risk_contribution(panel, holdings)
+        aligned_holdings = _align_holdings_to_panel(holdings, panel)
+        rc = compute_risk_contribution(panel, aligned_holdings)
         rc_defined = rc.is_defined
         if rc.is_defined:
             gap_rows = [
@@ -954,3 +1029,57 @@ def diagnosis_report_to_dict(report: WeaknessDiagnosisReport) -> dict[str, Any]:
             for s in report.simulations
         ],
     }
+
+
+def render_weakness_diagnosis_markdown(
+    report: WeaknessDiagnosisReport | Mapping[str, Any],
+    *,
+    heading_level: int = 2,
+) -> str:
+    """Render weakness findings (fact + interpretation) and VaR simulations as Markdown."""
+    data = (
+        diagnosis_report_to_dict(report)
+        if isinstance(report, WeaknessDiagnosisReport)
+        else dict(report)
+    )
+    hashes = "#" * max(1, min(4, int(heading_level)))
+    sub_hashes = "#" * max(2, min(5, int(heading_level) + 1))
+
+    lines: list[str] = [
+        f"{hashes} ポートフォリオ弱点診断（過去データ範囲）",
+        "",
+        f"> {data.get('disclaimer', PAST_DATA_DISCLAIMER)}",
+        "",
+    ]
+    findings = data.get("findings") or []
+    if not findings:
+        lines.append("- 設定されたしきい値を超える偏り項目は検出されませんでした。")
+        lines.append("")
+        return "\n".join(lines)
+
+    for idx, f in enumerate(findings, start=1):
+        lines.extend([
+            f"{sub_hashes} {idx}. {f['title']}（{f['category']}）",
+            "",
+            f"- **事実**: {f['fact']}",
+            f"- **解釈**: {f['interpretation']}",
+            "",
+        ])
+
+    simulations = data.get("simulations") or []
+    if simulations:
+        lines.extend([
+            f"{sub_hashes} 改善シミュレーション（もし条件を変えたら過去 1日 VaR はどう変わるか）",
+            "",
+            "| 対象項目 | 仮定条件 | 変更前 VaR | 変更後 VaR | 差額（変化率） |",
+            "| --- | --- | ---: | ---: | ---: |",
+        ])
+        for s in simulations:
+            lines.append(
+                f"| `{s['rule_id']}` | {s['label']} | {_fmt_jpy(s['baseline_var_jpy'])} | "
+                f"{_fmt_jpy(s['simulated_var_jpy'])} | "
+                f"{_fmt_jpy(s['delta_var_jpy'], signed=True)}（{_fmt_pct(s['delta_var_rate'])}） |"
+            )
+        lines.append("")
+    return "\n".join(lines)
+
