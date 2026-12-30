@@ -32,6 +32,7 @@ from risklens.compound_stress import (
     parse_compound_stress_subrequest,
 )
 from risklens.fund_proxy import Benchmark as FundBenchmark, _key as _fund_proxy_key
+from risklens.heatmap_data import holdings_heatmap, pnl_calendar
 from risklens.holdings_store import (
     DEFAULT_HOLDINGS_STORE_PATH,
     bundle_to_saved_holdings_dict,
@@ -375,6 +376,16 @@ def _build_wealth_sparkline(
     return [round(float(scaled.iloc[idx]), 2) for idx in idxs]
 
 
+def _build_heatmap_payload(panel: Any) -> dict[str, Any]:
+    """Build holdings heatmap and recent 60-session daily PnL calendar via `heatmap_data`."""
+    cal = pnl_calendar(panel)
+    return {
+        "holdings": holdings_heatmap(panel),
+        "calendar": cal[-60:],
+        "total_sessions": len(cal),
+    }
+
+
 def _summarize_fund_proxies(
     holdings: Sequence[HoldingInput],
     fund_mapping: Optional[dict[str, str | FundBenchmark]] = None,
@@ -528,6 +539,7 @@ def build_dashboard_payload(
             },
             "series_meta": hist_dict["series_meta"],
             "fund_proxy": _summarize_fund_proxies(holdings, fund_mapping),
+            "heatmap": _build_heatmap_payload(hist_report.panel),
             "assumptions": shock_dict["assumptions"],
             "excluded_factors": shock_dict["excluded_factors"],
         }
@@ -651,6 +663,7 @@ def build_dashboard_payload(
             },
             "series_meta": hist_dict["series_meta"],
             "fund_proxy": _summarize_fund_proxies(holdings_list, fund_mapping),
+            "heatmap": _build_heatmap_payload(hist_report.panel),
             "assumptions": shock_dict["assumptions"],
             "excluded_factors": shock_dict["excluded_factors"],
         }
@@ -769,6 +782,7 @@ def build_dashboard_payload(
         },
         "series_meta": hist_dict["series_meta"],
         "fund_proxy": _summarize_fund_proxies(snap.holdings, fund_mapping),
+        "heatmap": _build_heatmap_payload(hist_report.panel),
         "assumptions": shock_dict["assumptions"],
         "excluded_factors": shock_dict["excluded_factors"],
     }

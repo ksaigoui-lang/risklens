@@ -1084,6 +1084,122 @@
     }
 
     /* ========================================================================
+     * HEATMAP SECTION (Holdings Heatmap + 60-Session Daily PnL Calendar)
+     * ======================================================================== */
+    .heatmap-card {
+      margin-bottom: var(--sp-2);
+    }
+
+    .heatmap-split {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: var(--sp-2);
+      margin-top: var(--sp-1);
+    }
+
+    .hm-left {
+      grid-column: span 5;
+      min-width: 0;
+    }
+
+    .hm-right {
+      grid-column: span 7;
+      min-width: 0;
+    }
+
+    .hm-subhead {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--sp-1);
+      font-size: var(--fs-xs);
+      color: var(--muted);
+      margin-bottom: var(--sp-1);
+    }
+
+    .hm-holdings-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--sp-1);
+    }
+
+    .hm-tile {
+      padding: var(--sp-1) var(--sp-2);
+      border-radius: var(--radius-control);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .hm-tile.is-gain { background: #edf8f3; border-color: #c7e8d9; }
+    .hm-tile.is-loss { background: #fdf0f1; border-color: #f3cdd2; }
+
+    .hm-tile-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--sp-1);
+    }
+
+    .hm-sym {
+      font-size: var(--fs-xs);
+      font-weight: 600;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .hm-ret {
+      font-family: var(--font-num);
+      font-size: var(--fs-xs);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .hm-val {
+      font-family: var(--font-num);
+      font-size: var(--fs-xs);
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hm-cal-grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 4px;
+    }
+
+    .hm-day {
+      aspect-ratio: 1 / 1;
+      border-radius: 4px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+    }
+
+    .hm-day.g1 { background: #d6f0e4; border-color: #b5e2cd; }
+    .hm-day.g2 { background: #8ed4b4; border-color: #6bc39b; }
+    .hm-day.g3 { background: #0d7450; border-color: #0d7450; }
+    .hm-day.l1 { background: #f8d8dc; border-color: #f1bcc3; }
+    .hm-day.l2 { background: #e38b96; border-color: #d66f7c; }
+    .hm-day.l3 { background: #b82938; border-color: #b82938; }
+
+    .hm-cal-foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-1);
+      margin-top: var(--sp-1);
+      font-size: var(--fs-xs);
+      color: var(--muted);
+    }
+
+    /* ========================================================================
      * ROW 3: Local Holdings Persistence Card (Full Width)
      * ======================================================================== */
     .holdings-form-head {
@@ -1211,12 +1327,14 @@
       .index-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .kpi-row-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .hero-col, .side-col { grid-column: span 12; }
+      .hm-left, .hm-right { grid-column: span 12; }
     }
 
     @media (max-width: 600px) {
       .rl-page { padding: var(--sp-2) var(--sp-2) var(--sp-4); }
       .index-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-1); }
       .index-cell { padding: var(--sp-1) var(--sp-2); }
+      .hm-cal-grid { grid-template-columns: repeat(10, minmax(0, 1fr)); }
       .total-hero-card { padding: var(--sp-2); }
       .total-hero-num { font-size: var(--fs-lg); }
       .kpi-row-3 { grid-template-columns: 1fr; gap: var(--sp-2); }
@@ -1495,6 +1613,34 @@
         <div id="fundUnmappedBox" class="fund-unmapped-box" hidden>
           <div class="fund-unmapped-title">マッピング未設定の投信（集計対象外・警告）</div>
           <div id="fundUnmappedList" class="fund-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HEATMAP SECTION: Holdings Heatmap + Daily PnL Calendar -->
+    <section id="cardHeatmap" class="card heatmap-card" aria-label="保有銘柄ヒートマップと日次損益カレンダー">
+      <div class="card-top">
+        <h2 class="card-label">ヒートマップ（保有銘柄・日次損益カレンダー）</h2>
+        <span class="card-note" id="hmDateNote">過去営業日ベース</span>
+      </div>
+      <div class="heatmap-split">
+        <div class="hm-left">
+          <div class="hm-subhead">
+            <span>保有銘柄（直近営業日リターン）</span>
+            <span id="hmHoldingsDate">—</span>
+          </div>
+          <div id="hmHoldingsGrid" class="hm-holdings-grid"></div>
+        </div>
+        <div class="hm-right">
+          <div class="hm-subhead">
+            <span>日次損益カレンダー（直近60営業日）</span>
+            <span id="hmCalSpan">—</span>
+          </div>
+          <div id="hmCalGrid" class="hm-cal-grid"></div>
+          <div class="hm-cal-foot">
+            <span>緑：プラス日 / 赤：マイナス日（各マスにホバーで日付・損益表示）</span>
+            <span id="hmCalSummary">—</span>
+          </div>
         </div>
       </div>
     </section>
@@ -1901,6 +2047,62 @@
           )).join("");
         } else {
           fpCard.hidden = true;
+        }
+
+        // Heatmap Section (holdings + 60-session daily PnL calendar)
+        const hm = data.heatmap || {};
+        const hmHoldings = hm.holdings || [];
+        const hmCal = hm.calendar || [];
+        $("hmHoldingsDate").textContent = hmHoldings.length && hmHoldings[0].return_date
+          ? hmHoldings[0].return_date
+          : "—";
+        $("hmHoldingsGrid").innerHTML = hmHoldings.map((h) => {
+          const r = h.return_rate;
+          const ok = h.status === "ok" && r !== null && Number.isFinite(Number(r));
+          const tone = !ok ? "" : (Number(r) > 1e-9 ? " is-gain" : (Number(r) < -1e-9 ? " is-loss" : ""));
+          const retStr = ok ? fmtPct(r, true, 2) : "取得不可";
+          const retCls = ok ? signClass(r) : "num-zero";
+          const valStr = h.value_jpy !== null && Number.isFinite(Number(h.value_jpy))
+            ? fmtJpyCompact(h.value_jpy, false)
+            : "—";
+          return (
+            '<div class="hm-tile' + tone + '">' +
+              '<div class="hm-tile-top">' +
+                '<span class="hm-sym" title="' + esc(h.symbol) + '">' + esc(String(h.symbol || "").replace(/^DEMO-/, "")) + "</span>" +
+                '<span class="hm-ret ' + retCls + '">' + esc(retStr) + "</span>" +
+              "</div>" +
+              '<div class="hm-val">' + esc(valStr) + "</div>" +
+            "</div>"
+          );
+        }).join("");
+
+        if (hmCal.length) {
+          $("hmCalSpan").textContent = hmCal[0].date + " 〜 " + hmCal[hmCal.length - 1].date;
+          let upDays = 0;
+          let dnDays = 0;
+          $("hmCalGrid").innerHTML = hmCal.map((d) => {
+            const r = Number(d.return_rate);
+            const ok = d.status === "ok" && Number.isFinite(r);
+            let cls = "";
+            if (ok) {
+              if (r > 1e-9) {
+                upDays += 1;
+                cls = r >= 0.015 ? " g3" : (r >= 0.005 ? " g2" : " g1");
+              } else if (r < -1e-9) {
+                dnDays += 1;
+                cls = r <= -0.015 ? " l3" : (r <= -0.005 ? " l2" : " l1");
+              }
+            }
+            const tip = ok
+              ? d.date + "：" + fmtJpy(d.pnl_jpy, true) + "（" + fmtPct(r, true, 2) + "）"
+              : d.date + "：取得不可";
+            return '<div class="hm-day' + cls + '" title="' + esc(tip) + '"></div>';
+          }).join("");
+          $("hmCalSummary").textContent = "プラス " + upDays + "日 / マイナス " + dnDays + "日";
+        } else {
+          $("hmCalSpan").textContent = "—";
+          $("hmCalGrid").innerHTML = "";
+          $("hmCalSummary").textContent = "データなし";
         }
 
         // Assumptions details
