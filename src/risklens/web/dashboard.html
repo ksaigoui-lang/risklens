@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>RiskLens｜ポートフォリオ概要</title>
+  <title>RiskLens | Overview</title>
   <style>
     :root {
       /* Orbelo-inspired cool light-gray inner canvas & crisp white cards */
@@ -1381,95 +1381,95 @@
 </head>
 <body data-rl-page="dashboard">
   <div class="rl-page">
-    <!-- Top Header: minimal title + single corner mode tag -->
+    <!-- Top Header: English UI chrome + single quiet corner mode badge -->
     <header class="dash-head">
       <div class="dash-title-group">
         <div class="dash-eyebrow">
           <span class="brand-mark">RiskLens</span>
           <span id="modeBadge" class="mode-pill is-demo" role="status">
-            <span id="modeBadgeText">合成デモ</span>
+            <span id="modeBadgeText">Synthetic demo</span>
           </span>
           <span class="dash-meta" id="dashMeta">—</span>
         </div>
-        <h1>概要</h1>
+        <h1>Overview</h1>
       </div>
 
       <div class="dash-head-right">
-        <div class="seg-group" role="group" aria-label="データモード切替">
-          <button type="button" id="modeDemoBtn" class="seg-btn is-active" data-mode="demo">合成デモ</button>
-          <button type="button" id="modeMarketBtn" class="seg-btn" data-mode="market">実価格</button>
-          <button type="button" id="modeLocalBtn" class="seg-btn" data-mode="local" hidden>実保有</button>
+        <div class="seg-group" role="group" aria-label="Data mode">
+          <button type="button" id="modeDemoBtn" class="seg-btn is-active" data-mode="demo">Synthetic demo</button>
+          <button type="button" id="modeMarketBtn" class="seg-btn" data-mode="market">Live prices</button>
+          <button type="button" id="modeLocalBtn" class="seg-btn" data-mode="local" hidden>Local</button>
         </div>
       </div>
     </header>
 
     <form id="marketBar" class="market-bar" hidden>
-      <label for="marketTickersInput">銘柄（2〜8件）</label>
-      <input id="marketTickersInput" type="text" value="AAPL, MSFT, 7203.T, 6758.T" aria-label="実価格モードのティッカー" />
-      <button type="submit" id="marketApplyBtn" class="btn-primary">更新</button>
+      <label for="marketTickersInput">Tickers</label>
+      <input id="marketTickersInput" type="text" value="AAPL, MSFT, 7203.T, 6758.T" aria-label="Tickers" />
+      <button type="submit" id="marketApplyBtn" class="btn-primary">Apply</button>
     </form>
 
     <div id="errorBanner" class="error-banner" role="alert" hidden>
-      <div><strong>エラー：</strong><span id="errorMessage"></span></div>
-      <button type="button" id="fallbackDemoBtn" class="btn-outline">戻る</button>
+      <div><strong>Error: </strong><span id="errorMessage"></span></div>
+      <button type="button" id="fallbackDemoBtn" class="btn-outline">Reset</button>
     </div>
 
     <div id="statusLine" class="status-line" aria-live="polite"></div>
 
-    <!-- TOP STRIP: Market Index Strip (S&P 500 / NASDAQ / 日経平均 / TOPIX) -->
+    <!-- TOP STRIP: Market Index Strip (S&P 500 / NASDAQ / Nikkei 225 / TOPIX) -->
     <div class="index-strip-head">
-      <span>市場指数</span>
-      <span>指数は実データ</span>
+      <span>Markets</span>
+      <span>Live close</span>
     </div>
-    <section id="marketIndexStrip" class="index-strip" aria-label="主要市場指数">
+    <section id="marketIndexStrip" class="index-strip" aria-label="Markets">
       <div class="index-cell"><div class="index-cell-head"><span class="index-name">S&amp;P 500</span><span class="index-chg num-zero">—</span></div><div class="index-unavail">…</div></div>
       <div class="index-cell"><div class="index-cell-head"><span class="index-name">NASDAQ</span><span class="index-chg num-zero">—</span></div><div class="index-unavail">…</div></div>
-      <div class="index-cell"><div class="index-cell-head"><span class="index-name">日経平均</span><span class="index-chg num-zero">—</span></div><div class="index-unavail">…</div></div>
+      <div class="index-cell"><div class="index-cell-head"><span class="index-name">Nikkei 225</span><span class="index-chg num-zero">—</span></div><div class="index-unavail">…</div></div>
       <div class="index-cell"><div class="index-cell-head"><span class="index-name">TOPIX</span><span class="index-chg num-zero">—</span></div><div class="index-unavail">…</div></div>
     </section>
 
     <!-- ROW 1A: Hero Portfolio Total Card -->
-    <section id="cardTotal" class="card total-hero-card" aria-label="ポートフォリオ総額">
+    <section id="cardTotal" class="card total-hero-card" aria-label="Portfolio">
       <div class="total-hero-top">
         <div class="total-hero-main">
-          <h2 class="card-label">ポートフォリオ総額</h2>
+          <h2 class="card-label">Portfolio</h2>
           <div class="total-hero-num-row">
             <div class="total-hero-num num" id="valTotalJpy">—</div>
             <span class="total-hero-sub" id="totalCompText">—</span>
           </div>
         </div>
-        <div class="total-hero-stats" aria-label="主要パラメータ">
+        <div class="total-hero-stats" aria-label="Parameters">
           <div class="total-stat">
             <span class="total-stat-label">USD/JPY</span>
             <span class="total-stat-val" id="hdrUsdjpy">—</span>
           </div>
           <div class="total-stat">
-            <span class="total-stat-label">銘柄</span>
+            <span class="total-stat-label">Holdings</span>
             <span class="total-stat-val" id="hdrCount">—</span>
           </div>
           <div class="total-stat">
-            <span class="total-stat-label">年率ボラ</span>
+            <span class="total-stat-label">Ann. Vol</span>
             <span class="total-stat-val" id="hdrVol">—</span>
           </div>
         </div>
       </div>
       <div class="sparkline-block">
         <div class="sparkline-head">
-          <span id="totalSparkTitle">評価額推移</span>
-          <span id="totalSparkDays">250日</span>
+          <span id="totalSparkTitle">Equity Curve</span>
+          <span id="totalSparkDays">250D</span>
         </div>
         <div class="sparkline-wrap" id="totalSparkline" aria-hidden="true"></div>
       </div>
     </section>
 
-    <!-- ROW 1B: 3 Compact KPI Cards (numbers + 1-line interpretation only) -->
-    <section class="kpi-row-3" aria-label="主要リスクKPI">
-      <!-- KPI 1: 95% VaR & ES -->
+    <!-- ROW 1B: 3 Compact KPI Cards (English labels + Japanese 1-line interpretation) -->
+    <section class="kpi-row-3" aria-label="Risk KPIs">
+      <!-- KPI 1: VaR 95% & ES -->
       <article id="cardVar95" class="card">
         <div>
           <div class="card-top">
-            <h2 class="card-label">95% VaR</h2>
-            <span class="card-note" id="tagVar95Obs">1日</span>
+            <h2 class="card-label">VaR 95%</h2>
+            <span class="card-note" id="tagVar95Obs">1D</span>
           </div>
           <div class="kpi-big num" id="valVar95Jpy">—</div>
           <div class="kpi-subline">
@@ -1480,53 +1480,53 @@
         </div>
       </article>
 
-      <!-- KPI 2: Benchmark Beta -->
+      <!-- KPI 2: Beta -->
       <article id="cardBeta" class="card">
         <div>
           <div class="card-top">
-            <h2 class="card-label">対指数 Beta</h2>
-            <span class="card-note" id="tagBetaBasis">NASDAQ / 日経</span>
+            <h2 class="card-label">Beta</h2>
+            <span class="card-note" id="tagBetaBasis">NDX / N225</span>
           </div>
           <div class="kpi-big num" id="valBetaPair">—</div>
           <div class="kpi-subline">
-            <span>NASDAQ <strong class="val" id="valBetaNasdaq">—</strong></span>
-            <span>日経 <strong class="val" id="valBetaNikkei">—</strong></span>
+            <span>NDX <strong class="val" id="valBetaNasdaq">—</strong></span>
+            <span>N225 <strong class="val" id="valBetaNikkei">—</strong></span>
           </div>
           <div class="kpi-interp" id="interpBeta">—</div>
         </div>
       </article>
 
-      <!-- KPI 3: Shock Loss Preset -->
+      <!-- KPI 3: Shock Scenario -->
       <article id="cardShockPreset" class="card card-assumption">
         <div>
           <div class="card-top">
-            <h2 class="card-label" id="shockPresetTitle">ショック損失</h2>
-            <span class="card-note card-note-assump">仮定・前提</span>
+            <h2 class="card-label" id="shockPresetTitle">Shock Scenario</h2>
+            <span class="card-note card-note-assump">Assumption</span>
           </div>
           <div class="kpi-big num num-zero" id="valShockPnl">—</div>
           <div class="kpi-subline">
             <span class="val" id="valShockRate">—</span>
             <span class="card-note" id="valShockPost">—</span>
           </div>
-          <div class="kpi-interp">米株−10%・円高−5%の試算</div>
+          <div class="kpi-interp">米株−10%・円高−5%の想定損失</div>
         </div>
       </article>
     </section>
 
     <!-- ROW 2: Asymmetric Split -->
-    <main class="main-split" aria-label="構成比とリスク詳細">
-      <section id="cardMainChart" class="hero-col" aria-label="銘柄構成比・シナリオ">
+    <main class="main-split" aria-label="Concentration and Risk">
+      <section id="cardMainChart" class="hero-col" aria-label="Concentration">
         <div class="card" id="heroChartCard">
           <div class="chart-head">
             <div class="chart-title-block">
-              <h2 class="card-label" id="chartCardTitle">銘柄構成比</h2>
+              <h2 class="card-label" id="chartCardTitle">Concentration</h2>
               <div class="chart-hero-num" id="chartHeroNum">—</div>
               <div class="chart-hero-sub" id="chartHeroSub">—</div>
             </div>
-            <div class="scenario-pills" role="tablist" aria-label="シナリオ切替">
-              <button type="button" class="scenario-pill is-active" data-scenario="baseline" role="tab" aria-selected="true">通常</button>
-              <button type="button" class="scenario-pill" data-scenario="us_down10" role="tab" aria-selected="false">米株-10%</button>
-              <button type="button" class="scenario-pill" data-scenario="fx_down5" role="tab" aria-selected="false">円高-5%</button>
+            <div class="scenario-pills" role="tablist" aria-label="Scenarios">
+              <button type="button" class="scenario-pill is-active" data-scenario="baseline" role="tab" aria-selected="true">Base</button>
+              <button type="button" class="scenario-pill" data-scenario="us_down10" role="tab" aria-selected="false">US -10%</button>
+              <button type="button" class="scenario-pill" data-scenario="fx_down5" role="tab" aria-selected="false">FX -5%</button>
             </div>
           </div>
 
@@ -1543,56 +1543,56 @@
             <div class="bar-labels-row" id="mainBarLabels"></div>
             <div class="chart-foot">
               <span id="chartFootNote"></span>
-              <a class="detail-link" href="/shock">詳細試算 →</a>
+              <a class="detail-link" href="/shock">Shock →</a>
             </div>
           </div>
         </div>
       </section>
 
       <div class="side-col">
-        <section id="cardRiskContrib" class="card" aria-label="リスク寄与">
+        <section id="cardRiskContrib" class="card" aria-label="Risk Contribution">
           <div>
             <div class="card-top">
-              <h2 class="card-label">リスク寄与</h2>
+              <h2 class="card-label">Risk Contribution</h2>
               <span class="card-note" id="tagPortVol">—</span>
             </div>
             <div class="rc-list" id="riskContribList"></div>
           </div>
           <div class="action-row">
-            <a class="btn-outline" href="/shock">ショック</a>
-            <a class="btn-primary" href="/optimization">最適化</a>
+            <a class="btn-outline" href="/shock">Shock</a>
+            <a class="btn-primary" href="/optimization">Optimize</a>
           </div>
         </section>
 
-        <section id="cardVar99" class="card" aria-label="リスク詳細">
+        <section id="cardVar99" class="card" aria-label="Tail Risk">
           <div>
             <div class="card-top">
-              <h2 class="card-label">リスク詳細</h2>
+              <h2 class="card-label">Tail Risk</h2>
               <span class="card-note" id="tagVar99WarnText">—</span>
             </div>
             <div class="profile-list">
               <div class="profile-row">
                 <div class="profile-name">
-                  <strong>99% VaR</strong>
+                  <strong>VaR 99%</strong>
                   <small id="valVar99Rate">—</small>
                 </div>
                 <span class="profile-val" id="valVar99Jpy">—</span>
               </div>
               <div class="profile-row">
                 <div class="profile-name">
-                  <strong>99% ES</strong>
+                  <strong>ES 99%</strong>
                 </div>
                 <span class="profile-val" id="valEs99Jpy">—</span>
               </div>
               <div class="profile-row">
                 <div class="profile-name">
-                  <strong>1日ボラ</strong>
+                  <strong>Daily Vol</strong>
                 </div>
                 <span class="profile-val" id="valProfileDailyVol">—</span>
               </div>
               <div class="profile-row">
                 <div class="profile-name">
-                  <strong>最大DD</strong>
+                  <strong>Max DD</strong>
                   <small id="valProfileMddSpan">—</small>
                 </div>
                 <span class="profile-val" id="valProfileMdd">—</span>
@@ -1601,44 +1601,44 @@
           </div>
           <div class="card-foot">
             <span></span>
-            <a class="detail-link" href="/compare">銘柄比較 →</a>
+            <a class="detail-link" href="/compare">Compare →</a>
           </div>
         </section>
       </div>
     </main>
 
     <!-- FUND PROXY SECTION (shown when FUND-CASH-* holdings exist) -->
-    <section id="cardFundProxy" class="card fund-proxy-card" aria-label="投信の指数近似" hidden>
+    <section id="cardFundProxy" class="card fund-proxy-card" aria-label="Fund Proxy" hidden>
       <div>
         <div class="card-top">
-          <h2 class="card-label">投信・指数近似</h2>
-          <span class="card-note" id="fundProxyNote">連動指数終値</span>
+          <h2 class="card-label">Fund Proxy</h2>
+          <span class="card-note" id="fundProxyNote">Index close</span>
         </div>
         <div id="fundMappedList" class="fund-list"></div>
         <div id="fundUnmappedBox" class="fund-unmapped-box" hidden>
-          <div class="fund-unmapped-title">マッピング未設定の投信（集計対象外・警告）</div>
+          <div class="fund-unmapped-title">Unmapped Funds</div>
           <div id="fundUnmappedList" class="fund-list"></div>
         </div>
       </div>
     </section>
 
     <!-- HEATMAP SECTION -->
-    <section id="cardHeatmap" class="card heatmap-card" aria-label="ヒートマップ">
+    <section id="cardHeatmap" class="card heatmap-card" aria-label="Heatmap">
       <div class="card-top">
-        <h2 class="card-label">ヒートマップ</h2>
+        <h2 class="card-label">Heatmap</h2>
         <span class="card-note" id="hmCalSummary">—</span>
       </div>
       <div class="heatmap-split">
         <div class="hm-left">
           <div class="hm-subhead">
-            <span>保有銘柄</span>
+            <span>Holdings</span>
             <span id="hmHoldingsDate">—</span>
           </div>
           <div id="hmHoldingsGrid" class="hm-holdings-grid"></div>
         </div>
         <div class="hm-right">
           <div class="hm-subhead">
-            <span>日次損益カレンダー</span>
+            <span>Daily PnL</span>
             <span id="hmCalSpan">—</span>
           </div>
           <div id="hmCalGrid" class="hm-cal-grid"></div>
@@ -1647,16 +1647,16 @@
     </section>
 
     <!-- ROW 3: Local Holdings Persistence -->
-    <section id="cardLocalHoldings" class="card" aria-label="保有データ">
+    <section id="cardLocalHoldings" class="card" aria-label="Holdings">
       <div>
         <div class="card-top">
-          <h2 class="card-label">保有データ</h2>
-          <span class="card-note" id="savedHoldingsBadge">未保存</span>
+          <h2 class="card-label">Holdings</h2>
+          <span class="card-note" id="savedHoldingsBadge">Unsaved</span>
         </div>
         <div class="holdings-form-head" aria-hidden="true">
-          <span>ティッカー</span>
-          <span>区分</span>
-          <span style="text-align:right;">評価額</span>
+          <span>Ticker</span>
+          <span>Asset</span>
+          <span style="text-align:right;">Value</span>
           <span></span>
         </div>
         <div id="localHoldingsRows"></div>
@@ -1667,23 +1667,23 @@
             <input id="localUsdjpyInput" class="holdings-fx-input" type="number" step="0.01" min="10" max="1000" value="150.00" />
           </div>
           <div class="holdings-actions">
-            <button type="button" id="addLocalRowBtn" class="btn-outline">追加</button>
-            <button type="button" id="saveHoldingsBtn" class="btn-primary">保存</button>
-            <button type="button" id="deleteHoldingsBtn" class="btn-danger-outline" disabled>削除</button>
+            <button type="button" id="addLocalRowBtn" class="btn-outline">Add</button>
+            <button type="button" id="saveHoldingsBtn" class="btn-primary">Save</button>
+            <button type="button" id="deleteHoldingsBtn" class="btn-danger-outline" disabled>Delete</button>
           </div>
         </div>
         <div id="holdingsStoreMsg" class="holdings-msg" aria-live="polite"></div>
       </div>
       <div class="card-foot">
         <span id="storePathNote">local_data/holdings.local.json</span>
-        <a class="detail-link" href="/shock">詳細編集 →</a>
+        <a class="detail-link" href="/shock">Edit →</a>
       </div>
     </section>
 
     <footer class="dash-footer">
       <span>過去データと前提条件の試算であり、将来の予測や投資推奨ではありません（仮定は破線枠）。</span>
       <details id="assumptionsDetails">
-        <summary>前提詳細</summary>
+        <summary>Details</summary>
         <p id="metaHistoryLine" style="margin:8px 0;"></p>
         <ul id="assumptionsList"></ul>
       </details>
@@ -1719,11 +1719,11 @@
         if (val === null || val === undefined || !Number.isFinite(Number(val))) return "—";
         const n = Math.round(Number(val));
         if (signed) {
-          if (n > 0) return "+" + n.toLocaleString("ja-JP") + " 円";
-          if (n < 0) return "−" + Math.abs(n).toLocaleString("ja-JP") + " 円";
-          return "±0 円";
+          if (n > 0) return "+" + n.toLocaleString("en-US") + " JPY";
+          if (n < 0) return "−" + Math.abs(n).toLocaleString("en-US") + " JPY";
+          return "±0 JPY";
         }
-        return n.toLocaleString("ja-JP") + " 円";
+        return n.toLocaleString("en-US") + " JPY";
       }
 
       function fmtJpyCompact(val, signed) {
@@ -1731,13 +1731,13 @@
         const n = Math.round(Number(val));
         const abs = Math.abs(n);
         const sign = signed ? (n > 0 ? "+" : (n < 0 ? "−" : "±")) : (n < 0 ? "−" : "");
-        if (abs >= 10000000) {
-          return sign + (abs / 10000).toFixed(0) + "万";
-        }
         if (abs >= 1000000) {
-          return sign + (abs / 10000).toFixed(1) + "万";
+          return sign + "¥" + (abs / 1000000).toFixed(2) + "M";
         }
-        return sign + abs.toLocaleString("ja-JP") + "円";
+        if (abs >= 1000) {
+          return sign + "¥" + Math.round(abs / 1000).toLocaleString("en-US") + "K";
+        }
+        return sign + "¥" + abs.toLocaleString("en-US");
       }
 
       function fmtJpyHtml(val, signed, smallUnit) {
@@ -1745,14 +1745,14 @@
         const n = Math.round(Number(val));
         let numStr;
         if (signed) {
-          if (n > 0) numStr = "+" + n.toLocaleString("ja-JP");
-          else if (n < 0) numStr = "−" + Math.abs(n).toLocaleString("ja-JP");
+          if (n > 0) numStr = "+" + n.toLocaleString("en-US");
+          else if (n < 0) numStr = "−" + Math.abs(n).toLocaleString("en-US");
           else numStr = "±0";
         } else {
-          numStr = n.toLocaleString("ja-JP");
+          numStr = n.toLocaleString("en-US");
         }
         const cls = smallUnit ? "num-unit-sm" : "num-unit";
-        return esc(numStr) + '<span class="' + cls + '"> 円</span>';
+        return esc(numStr) + '<span class="' + cls + '"> JPY</span>';
       }
 
       function fmtPct(dec, signed, digits) {
@@ -1844,25 +1844,26 @@
         const holdings = sc.holdings || [];
         const baseTotal = Math.max(1e-9, Number(sum.total_base_value_jpy || 0));
 
+        const scLabels = { baseline: "Concentration", us_down10: "US -10%", fx_down5: "FX -5%" };
         if (!isAssump) {
           const topH = holdings.reduce(
             (best, h) => (!best || Number(h.base_value_jpy || 0) > Number(best.base_value_jpy || 0) ? h : best),
             null
           );
           const topShare = topH ? Number(topH.base_value_jpy || 0) / baseTotal : 0;
-          $("chartCardTitle").textContent = "銘柄構成比";
-          heroNum.textContent = topH ? "最大構成 " + fmtPct(topShare, false, 1) : "—";
+          $("chartCardTitle").textContent = "Concentration";
+          heroNum.textContent = topH ? "Top " + fmtPct(topShare, false, 1) : "—";
           heroNum.className = "chart-hero-num";
-          $("chartHeroSub").textContent = topH ? String(topH.symbol || "").replace(/^DEMO-/, "") : "—";
+          $("chartHeroSub").textContent = topH ? (topH.name || topH.symbol) : "—";
           $("chartFootNote").textContent = "";
         } else {
-          $("chartCardTitle").textContent = sc.label;
+          $("chartCardTitle").textContent = scLabels[sc.id] || sc.label;
           heroNum.innerHTML = fmtJpyHtml(sum.total_pnl_jpy, true, false);
           heroNum.className = "chart-hero-num";
           $("chartHeroSub").textContent =
             fmtPct(sum.total_return_jpy, true, 2) +
-            " · 後 " + fmtJpyCompact(sum.total_post_shock_value_jpy, false);
-          $("chartFootNote").textContent = "仮定・前提";
+            " · Post " + fmtJpyCompact(sum.total_post_shock_value_jpy, false);
+          $("chartFootNote").textContent = "Assumption";
         }
 
         const maxVal = Math.max(
@@ -1894,10 +1895,8 @@
         }).join("");
 
         labelsRow.innerHTML = holdings.map((h) => {
-          const rawName = h.name && h.name !== h.symbol
-            ? String(h.name).replace(/（架空）/g, "").trim()
-            : String(h.symbol || "").replace(/^DEMO-/, "");
-          return '<div class="bar-x-label" title="' + esc(h.name || h.symbol) + '">' + esc(rawName) + "</div>";
+          const dispName = h.name || h.symbol || "";
+          return '<div class="bar-x-label" title="' + esc(dispName) + '">' + esc(dispName) + "</div>";
         }).join("");
       }
 
@@ -1907,13 +1906,15 @@
         state.mode = data.view_mode;
         setModeUi(data.view_mode, Boolean(data.has_local_holdings));
 
-        // Permanent mode badge (single quiet corner indicator)
+        // Permanent mode badge (single quiet corner indicator, English)
+        const modeMap = { demo: "Synthetic demo", market: "Live prices", local: "Local holdings" };
+        const enModeBadge = modeMap[data.view_mode] || data.mode_badge;
         const badge = $("modeBadge");
         badge.className = "mode-pill is-" + data.view_mode;
-        $("modeBadgeText").textContent = data.mode_badge;
+        $("modeBadgeText").textContent = enModeBadge;
 
         document.dispatchEvent(new CustomEvent("risklens:mode", {
-          detail: { view_mode: data.view_mode, mode_badge: data.mode_badge }
+          detail: { view_mode: data.view_mode, mode_badge: enModeBadge }
         }));
 
         const sm = data.series_meta || {};
@@ -1927,25 +1928,25 @@
 
         // KPI 1: Portfolio Total + Mountain Chart
         $("valTotalJpy").innerHTML = fmtJpyHtml(pf.total_base_value_jpy, false, false);
-        const acShort = { us_equity: "米", jp_equity: "日", jpy_cash: "現金" };
+        const acShort = { us_equity: "US", jp_equity: "JP", jpy_cash: "Cash" };
         const acSummary = (pf.asset_classes || [])
           .filter((a) => a.share > 0)
-          .map((a) => (acShort[a.asset_class] || a.label) + Math.round(a.share * 100) + "%")
+          .map((a) => (acShort[a.asset_class] || a.label) + " " + Math.round(a.share * 100) + "%")
           .join(" · ");
         $("totalCompText").textContent = acSummary || "—";
-        $("totalSparkDays").textContent = (sm.n_observations || 250) + "日";
+        $("totalSparkDays").textContent = (sm.n_observations || 250) + "D";
         renderSparkline(data.sparkline);
 
-        // KPI 2: 95% VaR & ES
+        // KPI 2: VaR 95% & ES
         const v95 = data.var_es_95;
-        $("tagVar95Obs").textContent = "1日";
+        $("tagVar95Obs").textContent = "1D";
         $("valVar95Jpy").innerHTML = fmtJpyHtml(v95.var_jpy, false, false);
         $("valEs95Jpy").textContent = fmtJpy(v95.es_jpy, false);
         $("valVar95Rate").textContent = fmtPct(v95.var_rate, false, 2);
 
-        // KPI 3: Benchmark Beta (with 1-line interpretation)
+        // KPI 3: Beta (with Japanese 1-line interpretation)
         const bb = data.benchmark_beta || {};
-        $("tagBetaBasis").textContent = "NASDAQ / 日経";
+        $("tagBetaBasis").textContent = "NDX / N225";
         $("valBetaPair").textContent = bb.is_available
           ? fmtBeta(bb.nasdaq_beta) + " / " + fmtBeta(bb.nikkei_beta)
           : "—";
@@ -1960,35 +1961,35 @@
           $("interpBeta").textContent = "実価格モードで確認可能";
         }
 
-        // KPI 4: Shock Loss Preset (Calm dashed border, neutral ink with +/- sign)
+        // KPI 4: Shock Scenario (Calm dashed border, neutral ink with +/- sign)
         const sp = data.shock_preset;
         const ss = sp.summary;
-        $("shockPresetTitle").textContent = "ショック損失";
+        $("shockPresetTitle").textContent = "Shock Scenario";
         const pnlEl = $("valShockPnl");
         pnlEl.innerHTML = fmtJpyHtml(ss.total_pnl_jpy, true, false);
         pnlEl.className = "kpi-big num";
         const rateEl = $("valShockRate");
         rateEl.textContent = fmtPct(ss.total_return_jpy, true, 2);
         rateEl.className = "val";
-        $("valShockPost").textContent = "後 " + fmtJpyCompact(ss.total_post_shock_value_jpy, false);
+        $("valShockPost").textContent = "Post " + fmtJpyCompact(ss.total_post_shock_value_jpy, false);
 
-        // Side Card 1: Risk Contribution Top
-        $("tagPortVol").textContent = rc.is_defined ? "年率 " + fmtPct(rc.portfolio_vol_annualized, false, 1) : "分散ゼロ";
+        // Side Card 1: Risk Contribution Top (preserve original holding names)
+        $("tagPortVol").textContent = rc.is_defined ? "Vol " + fmtPct(rc.portfolio_vol_annualized, false, 1) : "N/A";
         const top = (rc.top_holdings || []).slice(0, 5);
         if (!rc.is_defined) {
-          $("riskContribList").innerHTML = '<div class="beta-note">' + esc(rc.undefined_reason || "全体分散がゼロのため未定義です。") + "</div>";
+          $("riskContribList").innerHTML = '<div class="beta-note">分散ゼロのため未定義</div>';
         } else {
           $("riskContribList").innerHTML = top.map((h) => {
             const share = h.risk_contribution_share;
             const barW = share !== null ? Math.max(0, Math.min(100, share * 100)) : 0;
-            const shareStr = share === null ? "未定義" : fmtPct(share, share < 0, 1);
-            const cleanName = String(h.name || h.symbol || "").replace(/（架空）/g, "").trim();
-            const metaHtml = (cleanName && cleanName !== h.symbol)
+            const shareStr = share === null ? "—" : fmtPct(share, share < 0, 1);
+            const origName = String(h.name || h.symbol || "");
+            const metaHtml = (origName && origName !== h.symbol)
               ? '<span class="rc-item-meta">' + esc(h.symbol) + "</span>"
               : "";
             return (
               '<div class="rc-item">' +
-                '<div class="rc-item-name" title="' + esc(h.name) + '">' + esc(cleanName) + metaHtml + "</div>" +
+                '<div class="rc-item-name" title="' + esc(origName) + '">' + esc(origName) + metaHtml + "</div>" +
                 '<div class="rc-item-share">' + esc(shareStr) + "</div>" +
                 '<div class="rc-item-bar"><div class="rc-item-fill" style="width:' + barW.toFixed(1) + '%"></div></div>' +
               "</div>"
@@ -1996,14 +1997,12 @@
           }).join("");
         }
 
-        // Side Card 2: 99% VaR & Historical Risk Profile
+        // Side Card 2: Tail Risk
         const v99 = data.var_es_99;
-        $("tagVar99WarnText").textContent = v99.is_thin_sample
-          ? "尾部 " + Number(v99.tail_obs_count).toFixed(1) + " 件"
-          : v99.n_observations + "日";
+        $("tagVar99WarnText").textContent = v99.n_observations + "D";
         $("valVar99Jpy").innerHTML = fmtJpyHtml(v99.var_jpy, false, true);
         $("valEs99Jpy").innerHTML = fmtJpyHtml(v99.es_jpy, false, true);
-        $("valVar99Rate").textContent = "総額比 " + fmtPct(v99.var_rate, false, 2);
+        $("valVar99Rate").textContent = fmtPct(v99.var_rate, false, 2);
 
         $("valProfileDailyVol").innerHTML = rc.is_defined ? fmtJpyHtml(rc.portfolio_vol_daily_jpy, false, true) : "—";
         const mdd = data.max_drawdown || {};
@@ -2024,19 +2023,19 @@
           const mapped = fp.approximations || [];
           $("fundMappedList").innerHTML = mapped.length
             ? mapped.map((f) => {
-                const hedgeNote = f.currency === "USD" ? (f.fx_hedged ? "USD・為替ヘッジあり" : "USD・為替ヘッジなし") : "JPY";
+                const hedgeNote = f.currency === "USD" ? (f.fx_hedged ? "USD · Hedged" : "USD · Unhedged") : "JPY";
                 return (
                   '<div class="fund-row">' +
                     '<div class="fund-row-left">' +
-                      '<span class="fund-badge">' + esc(f.badge || "指数近似") + "</span>" +
+                      '<span class="fund-badge">Index proxy</span>' +
                       "<strong>" + esc(f.name) + "</strong>" +
-                      '<span class="card-note">連動指数：' + esc(f.benchmark) + "（" + esc(hedgeNote) + "）</span>" +
+                      '<span class="card-note">Benchmark: ' + esc(f.benchmark) + " (" + esc(hedgeNote) + ")</span>" +
                     "</div>" +
                     '<span class="num">' + fmtJpyHtml(f.value_jpy, false, true) + "</span>" +
                   "</div>"
                 );
               }).join("")
-            : '<div class="beta-note">指数近似が設定された投信はありません。</div>';
+            : '<div class="beta-note">—</div>';
 
           const unmapped = fp.unmapped_funds || [];
           $("fundUnmappedBox").hidden = unmapped.length === 0;
@@ -2102,7 +2101,7 @@
               : d.date + "：取得不可";
             return '<div class="hm-day' + cls + '" title="' + esc(tip) + '"></div>';
           }).join("");
-          $("hmCalSummary").textContent = "+" + upDays + "日 / −" + dnDays + "日";
+          $("hmCalSummary").textContent = "+" + upDays + "D / −" + dnDays + "D";
         } else {
           $("hmCalSpan").textContent = "—";
           $("hmCalGrid").innerHTML = "";
@@ -2334,17 +2333,20 @@
         const host = $("marketIndexStrip");
         const list = (payload && Array.isArray(payload.indices)) ? payload.indices : [];
         if (!list.length) return;
+        const idxEn = { sp500: "S&P 500", nasdaq: "NASDAQ", nikkei: "Nikkei 225", topix: "TOPIX" };
+        const reasonEn = { "Yahoo未提供": "Yahoo N/A", "yfinance未導入": "yfinance N/A", "通信失敗": "Network error", "通信タイムアウト": "Timeout", "データ不足": "Insufficient data" };
         host.innerHTML = list.map((item) => {
+          const dispLabel = idxEn[item.key] || item.label;
           if (!item.available || item.last_close === null || item.last_close === undefined) {
-            const reasonText = item.reason_label || "通信失敗";
+            const reasonText = reasonEn[item.reason_label] || item.reason_label || "N/A";
             return (
               '<article class="index-cell" data-index-key="' + esc(item.key) + '">' +
                 '<div class="index-cell-head">' +
-                  '<span class="index-name">' + esc(item.label) + "</span>" +
+                  '<span class="index-name">' + esc(dispLabel) + "</span>" +
                   '<span class="index-chg num-zero">—</span>' +
                 "</div>" +
                 '<div class="index-price-row">' +
-                  '<span class="index-unavail">' + esc(item.status_label || "取得不可") + "</span>" +
+                  '<span class="index-unavail">N/A</span>' +
                 "</div>" +
                 '<div class="index-spark"><span class="index-spark-empty">' + esc(reasonText) + "</span></div>" +
               "</article>"
@@ -2359,7 +2361,7 @@
           return (
             '<article class="index-cell" data-index-key="' + esc(item.key) + '">' +
               '<div class="index-cell-head">' +
-                '<span class="index-name">' + esc(item.label) + "</span>" +
+                '<span class="index-name">' + esc(dispLabel) + "</span>" +
                 '<span class="index-chg ' + chgCls + '">' + esc(chgStr) + "</span>" +
               "</div>" +
               '<div class="index-price-row">' +

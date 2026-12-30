@@ -42,7 +42,7 @@ def _fetch_text(url: str) -> tuple[int, str, str]:
 def test_all_unified_pages_and_sidebar_navigation_links_resolve(unified_server_url: str) -> None:
     """サイドバーの「概要・ショック・チャート・仮想PF・最適化・比較」全ページが単一ポートで200応答しリンク切れゼロ。"""
     pages = {
-        "/": ("ポートフォリオ概要", 'content="dashboard"'),
+        "/": ("RiskLens | Overview", 'content="dashboard"'),
         "/shock": ("ショック試算", 'content="shock"'),
         "/charts": ("個別銘柄の推移", 'content="charts"'),
         "/portfolio": ("仮想ポートフォリオ", 'content="portfolio"'),
@@ -50,17 +50,17 @@ def test_all_unified_pages_and_sidebar_navigation_links_resolve(unified_server_u
         "/compare": ("銘柄比較と相関", 'content="compare"'),
     }
 
-    # Verify shell.js contains all 5 main nav items + portfolio sub-item
+    # Verify shell.js contains all 5 main nav items + portfolio sub-item (English UI chrome)
     status, ctype, shell_js = _fetch_text(f"{unified_server_url}/shell.js")
     assert status == 200
     assert "javascript" in ctype
     for nav_href, nav_label in (
-        ("/", "概要"),
-        ("/shock", "ショック"),
-        ("/charts", "チャート"),
-        ("/portfolio", "仮想ポートフォリオ"),
-        ("/optimization", "最適化"),
-        ("/compare", "比較"),
+        ("/", "Overview"),
+        ("/shock", "Shock"),
+        ("/charts", "Charts"),
+        ("/portfolio", "Portfolio"),
+        ("/optimization", "Optimization"),
+        ("/compare", "Compare"),
     ):
         assert f'href: "{nav_href}"' in shell_js
         assert f'label: "{nav_label}"' in shell_js

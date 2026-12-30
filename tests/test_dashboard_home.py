@@ -182,9 +182,9 @@ def test_dashboard_server_loopback_guard_and_http_endpoints() -> None:
             'id="cardRiskContrib"',
             'id="cardBeta"',
             'id="modeBadge"',
-            "合成デモ",
-            "実価格",
-            "仮定・前提",
+            "Synthetic demo",
+            "Live prices",
+            "Assumption",
             "将来の予測や投資推奨ではありません",
         ):
             assert marker in html

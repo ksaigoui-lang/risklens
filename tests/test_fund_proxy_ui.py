@@ -79,9 +79,9 @@ def test_dashboard_server_exposes_fund_proxy_payload_and_ui_markers() -> None:
             html = resp.read().decode("utf-8")
         for marker in (
             'id="cardFundProxy"',
-            "指数近似",
-            "連動指数：",
-            "マッピング未設定の投信（集計対象外・警告）",
+            "Index proxy",
+            "Benchmark:",
+            "Unmapped Funds",
         ):
             assert marker in html
     finally:

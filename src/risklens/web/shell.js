@@ -15,17 +15,17 @@
     {
       label: null,
       items: [
-        { key: "dashboard", href: "/", label: "概要", icon: "grid" },
+        { key: "dashboard", href: "/", label: "Overview", icon: "grid" },
       ],
     },
     {
-      label: "分析",
+      label: "Analytics",
       items: [
-        { key: "shock", href: "/shock", label: "ショック", icon: "bolt" },
-        { key: "charts", href: "/charts", label: "チャート", icon: "line" },
-        { key: "portfolio", href: "/portfolio", label: "仮想ポートフォリオ", icon: null, sub: true },
-        { key: "optimization", href: "/optimization", label: "最適化", icon: "sliders" },
-        { key: "compare", href: "/compare", label: "比較", icon: "layers" },
+        { key: "shock", href: "/shock", label: "Shock", icon: "bolt" },
+        { key: "charts", href: "/charts", label: "Charts", icon: "line" },
+        { key: "portfolio", href: "/portfolio", label: "Portfolio", icon: null, sub: true },
+        { key: "optimization", href: "/optimization", label: "Optimization", icon: "sliders" },
+        { key: "compare", href: "/compare", label: "Compare", icon: "layers" },
       ],
     },
   ];
@@ -118,27 +118,27 @@
     if (active === "shock") {
       const banner = document.getElementById("modeBanner");
       if (banner && banner.classList.contains("is-local")) {
-        updateShellModeBadges("local", "実保有");
+        updateShellModeBadges("local", "Local holdings");
       } else {
-        updateShellModeBadges("demo", "合成デモ");
+        updateShellModeBadges("demo", "Synthetic demo");
       }
       return;
     }
     if (active === "optimization") {
       const modeSel = document.getElementById("mode");
       if (modeSel && modeSel.value === "market") {
-        updateShellModeBadges("market", "実価格");
+        updateShellModeBadges("market", "Live prices");
       } else {
-        updateShellModeBadges("demo", "合成デモ");
+        updateShellModeBadges("demo", "Synthetic demo");
       }
       return;
     }
     if (active === "portfolio") {
       const sel = document.querySelector("select");
       if (sel && sel.value === "market") {
-        updateShellModeBadges("market", "実価格");
+        updateShellModeBadges("market", "Live prices");
       } else {
-        updateShellModeBadges("demo", "合成デモ");
+        updateShellModeBadges("demo", "Synthetic demo");
       }
       return;
     }
@@ -146,18 +146,18 @@
       const inp = document.querySelector("form input");
       const val = inp ? inp.value.trim().toUpperCase() : "DEMO";
       if (val && val !== "DEMO") {
-        updateShellModeBadges("market", "実価格");
+        updateShellModeBadges("market", "Live prices");
       } else {
-        updateShellModeBadges("demo", "合成デモ");
+        updateShellModeBadges("demo", "Synthetic demo");
       }
       return;
     }
     if (active === "compare") {
       const out = document.querySelector("output");
       if (out && out.textContent.indexOf("実価格") !== -1) {
-        updateShellModeBadges("market", "実価格");
+        updateShellModeBadges("market", "Live prices");
       } else {
-        updateShellModeBadges("demo", "合成デモ");
+        updateShellModeBadges("demo", "Synthetic demo");
       }
     }
   }
@@ -227,23 +227,23 @@
         '<span class="rl-env-tag">LOCAL</span>' +
       "</div>" +
       '<div class="rl-sidebar-mode">' +
-        '<span class="rl-shell-badge" id="rlShellModeBadge">合成デモ</span>' +
+        '<span class="rl-shell-badge" id="rlShellModeBadge">Synthetic demo</span>' +
       "</div>" +
-      '<div class="rl-nav-list" role="navigation" aria-label="画面切替">' +
+      '<div class="rl-nav-list" role="navigation" aria-label="Navigation">' +
         navHtml +
       "</div>" +
       '<div class="rl-sidebar-foot">' +
-        "ループバック限定（127.0.0.1）<br>過去データに基づく分析であり、将来の成果を保証しません" +
+        "127.0.0.1 · Local<br>過去データに基づく分析であり、将来の成果を保証しません" +
       "</div>";
 
     const mobileBar = document.createElement("div");
     mobileBar.className = "rl-mobile-bar";
     mobileBar.innerHTML =
-      '<div class="rl-menu-toggle" id="rlMenuToggle" role="button" tabindex="0" aria-label="ナビゲーションを開く" aria-expanded="false" aria-controls="rlSidebar">' +
+      '<div class="rl-menu-toggle" id="rlMenuToggle" role="button" tabindex="0" aria-label="Menu" aria-expanded="false" aria-controls="rlSidebar">' +
         '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg>' +
       "</div>" +
       '<a href="/" class="rl-mobile-title">RiskLens</a>' +
-      '<span class="rl-shell-badge" id="rlShellModeBadgeMobile">合成デモ</span>';
+      '<span class="rl-shell-badge" id="rlShellModeBadgeMobile">Synthetic demo</span>';
 
     appFrame.appendChild(sidebar);
     document.body.appendChild(backdrop);

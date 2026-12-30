@@ -106,20 +106,19 @@ def test_dashboard_server_market_indices_endpoint_and_html_mobile_2col_rules() -
             html = resp.read().decode("utf-8")
         for marker in (
             'id="marketIndexStrip"',
-            "指数は実データ",
+            "Live close",
             "S&amp;P 500",
             "NASDAQ",
-            "日経平均",
+            "Nikkei 225",
             "TOPIX",
-            "取得不可",
-            "評価額推移",
-            "最大構成",
+            "Equity Curve",
+            "Concentration",
             "/api/market-indices",
             ".index-strip { grid-template-columns: repeat(2, minmax(0, 1fr));",
         ):
             assert marker in html
         strip_html = html[html.index('id="marketIndexStrip"') :]
-        assert strip_html.index("S&amp;P 500") < strip_html.index("NASDAQ") < strip_html.index("日経平均") < strip_html.index("TOPIX")
+        assert strip_html.index("S&amp;P 500") < strip_html.index("NASDAQ") < strip_html.index("Nikkei 225") < strip_html.index("TOPIX")
         assert "linear-gradient" not in html
         assert "backdrop-filter" not in html
     finally:

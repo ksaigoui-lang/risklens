@@ -39,8 +39,8 @@ def test_dashboard_server_exposes_heatmap_api_and_html_markers() -> None:
             'id="cardHeatmap"',
             'id="hmHoldingsGrid"',
             'id="hmCalGrid"',
-            "日次損益カレンダー",
-            "保有銘柄",
+            "Daily PnL",
+            "Holdings",
         ):
             assert marker in html
     finally:
