@@ -22,8 +22,9 @@ from risklens.client_profiles import (
     ensure_outside_git_repo,
 )
 from risklens.dashboard_server import create_dashboard_server
-from risklens.fund_proxy import Benchmark
+from risklens.fund_proxy import Benchmark, fund_risk
 from risklens.jpy_returns import generate_demo_price_history
+from risklens.prices import FX
 from risklens.report_export import (
     render_optimization_report_markdown,
     render_risk_report_markdown,
@@ -40,6 +41,7 @@ from risklens.shock_server import create_server
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SBI_FIXTURE_CSV = REPO_ROOT / "tests" / "fixtures" / "brokers" / "sbi-utf-8.csv"
+RAKUTEN_FIXTURE_CSV = REPO_ROOT / "tests" / "fixtures" / "brokers" / "rakuten-utf-8.csv"
 
 
 def test_synthetic_customers_a_and_b_isolated_storage_and_switching(tmp_path: Path) -> None:
@@ -178,6 +180,88 @@ def test_import_broker_csv_into_customer_profile(tmp_path: Path) -> None:
     assert len(holding_inputs) >= 1
     assert "合成全世界株式ファンド" in reloaded.to_fund_benchmarks()
     assert reloaded.memo == "合成SBI CSV取り込み確認メモ"
+
+
+def test_customer_profiles_integrate_with_fund_proxy_and_independent_updates(tmp_path: Path) -> None:
+    """顧客A(SBI CSV)・顧客B(楽天 CSV)を自動判別で取り込み、メモ・投信マッピング個別更新と fund_risk 連携が分離動作すること。"""
+    import pandas as pd
+
+    store = ClientProfileStore(tmp_path / "clients")
+    store.import_broker_csv(
+        "synthetic-a",
+        SBI_FIXTURE_CSV,
+        display_name="合成顧客A（架空）",
+        broker="auto",
+        usdjpy=150.0,
+        is_synthetic=True,
+    )
+    store.import_broker_csv(
+        "synthetic-b",
+        RAKUTEN_FIXTURE_CSV,
+        display_name="合成顧客B（架空）",
+        broker="auto",
+        usdjpy=150.0,
+        is_synthetic=True,
+    )
+
+    # Update fund mappings and memos independently per customer
+    store.update_fund_mappings(
+        "synthetic-a",
+        {"合成ファンド甲": {"benchmark": "^GSPC", "currency": "USD", "fx_hedged": False}},
+    )
+    store.update_memo("synthetic-a", "顧客A：合成ファンド甲をS&P500で近似")
+
+    store.update_fund_mappings(
+        "synthetic-b",
+        {"合成ファンド甲": {"benchmark": "^N225", "currency": "JPY", "fx_hedged": False}},
+    )
+    store.update_memo("synthetic-b", "顧客B：合成ファンド甲を日経225で近似")
+
+    class _OfflineSource:
+        def close(self, ticker: str, start: str, end: str) -> pd.Series:
+            idx = pd.bdate_range(start, periods=5, freq="B")
+            table = {
+                "5803.T": [100.0, 101.0, 99.0, 100.0, 102.0],
+                "123A.T": [50.0, 50.5, 49.5, 50.0, 51.0],
+                "ZZQA": [200.0, 196.0, 198.0, 202.0, 200.0],
+                "ZZQB": [80.0, 79.0, 81.0, 80.0, 82.0],
+                "^GSPC": [5000.0, 4900.0, 4950.0, 5050.0, 5000.0],
+                "^N225": [38000.0, 38380.0, 37900.0, 38100.0, 38500.0],
+                FX: [150.0, 148.5, 149.0, 150.5, 150.0],
+            }
+            return pd.Series(table[ticker], index=idx, dtype="float64")
+
+    src = _OfflineSource()
+
+    active_a = store.set_active_profile("synthetic-a")
+    risk_a = fund_risk(
+        active_a.to_holding_inputs(),
+        active_a.to_fund_benchmarks(),
+        "2025-01-06",
+        "2025-01-13",
+        source=src,
+        usdjpy_spot=150.0,
+        is_synthetic_history=True,
+    )
+    assert len(risk_a.approximations) == 1
+    assert risk_a.approximations[0].benchmark == "^GSPC"
+    assert risk_a.approximations[0].currency == "USD"
+    assert len(risk_a.excluded_funds) == 1  # 合成ファンド乙 is unmapped -> excluded
+
+    active_b = store.set_active_profile("synthetic-b")
+    risk_b = fund_risk(
+        active_b.to_holding_inputs(),
+        active_b.to_fund_benchmarks(),
+        "2025-01-06",
+        "2025-01-13",
+        source=src,
+        usdjpy_spot=150.0,
+        is_synthetic_history=True,
+    )
+    assert len(risk_b.approximations) == 1
+    assert risk_b.approximations[0].benchmark == "^N225"
+    assert risk_b.approximations[0].currency == "JPY"
+    assert active_b.memo == "顧客B：合成ファンド甲を日経225で近似"
 
 
 def test_report_export_toggles_customer_name_and_includes_past_data_disclaimer() -> None:

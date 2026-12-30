@@ -523,24 +523,61 @@ class ClientProfileStore:
             return None
         return self.load_profile(active_id)
 
+    def update_memo(self, profile_id: str, memo: str) -> ClientProfile:
+        """Update only the free-text memo of an existing customer profile."""
+        if not isinstance(memo, str):
+            raise InvalidProfileDataError("memo は文字列で指定してください。")
+        profile = self.load_profile(profile_id)
+        profile.memo = memo
+        self.save_profile(profile)
+        return profile
+
+    def update_fund_mappings(
+        self,
+        profile_id: str,
+        fund_mappings: Mapping[str, Union[FundMappingEntry, Mapping[str, Any]]],
+    ) -> ClientProfile:
+        """Replace mutual fund benchmark mappings of an existing customer profile."""
+        profile = self.load_profile(profile_id)
+        profile.fund_mappings = _normalize_fund_mappings(fund_mappings)
+        self.save_profile(profile)
+        return profile
+
     def import_broker_csv(
         self,
         profile_id: str,
         csv_path: Union[str, Path],
         *,
         display_name: str,
-        broker: str = "sbi",
+        broker: str = "auto",
         usdjpy: Optional[float] = None,
         fund_mappings: Optional[Mapping[str, Union[FundMappingEntry, Mapping[str, Any]]]] = None,
         memo: str = "",
         is_synthetic: bool = False,
     ) -> ClientProfile:
         """Parse a broker CSV via `broker_csv.read_broker_csv` and save as a customer profile."""
-        imported = read_broker_csv(Path(csv_path), broker=broker)
+        target_csv = Path(csv_path)
+        resolved_broker = broker
+        if broker == "auto":
+            sbi_res = read_broker_csv(target_csv, broker="sbi")
+            rak_res = read_broker_csv(target_csv, broker="rakuten")
+            sbi_count = len(sbi_res.holdings) + len(sbi_res.cash_equivalents)
+            rak_count = len(rak_res.holdings) + len(rak_res.cash_equivalents)
+            if rak_count > sbi_count or (
+                rak_count == sbi_count and len(rak_res.warnings) < len(sbi_res.warnings)
+            ):
+                imported = rak_res
+                resolved_broker = "rakuten"
+            else:
+                imported = sbi_res
+                resolved_broker = "sbi"
+        else:
+            imported = read_broker_csv(target_csv, broker=broker)
+
         holdings_payload: dict[str, Any] = {
             "schema_version": SCHEMA_VERSION,
             "data_mode": "synthetic_demo" if is_synthetic else "local",
-            "broker": broker,
+            "broker": resolved_broker,
             "encoding": imported.encoding,
             "holdings": [
                 {k: str(v) if not isinstance(v, (str, bool, type(None))) else v for k, v in row.items()}
