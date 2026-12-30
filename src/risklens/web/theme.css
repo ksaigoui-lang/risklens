@@ -39,9 +39,9 @@
   --rl-error-border: #dc2626;
   --rl-error-ink: #991b1b;
 
-  /* Typography: Quant-terminal SF Mono + Hiragino Sans UI (600 / -0.01em) + DIN Alternate numerals */
-  --rl-font-ui: "SF Mono", "DIN Alternate", "Hiragino Sans", "Hiragino Kaku Gothic ProN", monospace;
-  --rl-font-num: "DIN Alternate", "DIN Condensed", "Helvetica Neue", "SF Pro Display", sans-serif;
+  /* Typography: Clean Finotive-inspired neo-grotesque English UI + DIN Alternate numerals */
+  --rl-font-ui: "SF Pro Display", "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+  --rl-font-num: "DIN Alternate", "SF Pro Display", "Helvetica Neue", sans-serif;
 
   /* Size-differentiated Radii (never capsule-everywhere) */
   --rl-radius-card: 16px;
