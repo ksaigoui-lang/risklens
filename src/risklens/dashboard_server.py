@@ -31,6 +31,7 @@ from risklens.compound_stress import (
     compound_result_to_dict,
     parse_compound_stress_subrequest,
 )
+from risklens.fund_proxy import Benchmark as FundBenchmark, _key as _fund_proxy_key
 from risklens.holdings_store import (
     DEFAULT_HOLDINGS_STORE_PATH,
     bundle_to_saved_holdings_dict,
@@ -374,12 +375,67 @@ def _build_wealth_sparkline(
     return [round(float(scaled.iloc[idx]), 2) for idx in idxs]
 
 
+def _summarize_fund_proxies(
+    holdings: Sequence[HoldingInput],
+    fund_mapping: Optional[dict[str, str | FundBenchmark]] = None,
+) -> dict[str, Any]:
+    """Classify `FUND-CASH-*` holdings into mapped (`指数近似`) and unmapped (separated + warning)."""
+    rules: dict[str, FundBenchmark] = {}
+    if fund_mapping:
+        for name, cfg in fund_mapping.items():
+            k = _fund_proxy_key(name)
+            if not k or k == "投信相当額":
+                continue
+            rules[k] = FundBenchmark(cfg) if isinstance(cfg, str) else cfg
+
+    approximations: list[dict[str, Any]] = []
+    unmapped_funds: list[dict[str, Any]] = []
+    warnings: list[str] = []
+
+    for h in holdings:
+        if h.asset_class == AssetClass.JPY_CASH and h.symbol.startswith("FUND-CASH-"):
+            rule = rules.get(_fund_proxy_key(h.name))
+            if rule is None:
+                msg = "連動指数未設定。評価額・リスク集計から除外されています"
+                unmapped_funds.append(
+                    {
+                        "symbol": h.symbol,
+                        "name": h.name,
+                        "value_jpy": float(h.market_value_native),
+                        "warning": msg,
+                    }
+                )
+                warnings.append(f"{h.symbol}: {msg}")
+            else:
+                approximations.append(
+                    {
+                        "symbol": h.symbol,
+                        "name": h.name,
+                        "benchmark": rule.benchmark,
+                        "currency": rule.currency,
+                        "fx_hedged": rule.fx_hedged,
+                        "value_jpy": float(h.market_value_native),
+                        "badge": "指数近似",
+                        "is_approximation": True,
+                    }
+                )
+                warnings.append(f"{h.symbol}: {rule.benchmark} の終値で近似（基準価額ではありません）")
+
+    return {
+        "has_funds": bool(approximations or unmapped_funds),
+        "approximations": approximations,
+        "unmapped_funds": unmapped_funds,
+        "warnings": warnings,
+    }
+
+
 def build_dashboard_payload(
     *,
     mode: str = "demo",
     tickers: Optional[str | Sequence[str]] = None,
     source: Optional[PriceSource] = None,
     local_bundle: Optional[LocalPortfolioBundle] = None,
+    fund_mapping: Optional[dict[str, str | FundBenchmark]] = None,
     start: Optional[str] = None,
     end: Optional[str] = None,
 ) -> dict[str, Any]:
@@ -471,6 +527,7 @@ def build_dashboard_payload(
                 "holdings": shock_dict["holdings"],
             },
             "series_meta": hist_dict["series_meta"],
+            "fund_proxy": _summarize_fund_proxies(holdings, fund_mapping),
             "assumptions": shock_dict["assumptions"],
             "excluded_factors": shock_dict["excluded_factors"],
         }
@@ -593,6 +650,7 @@ def build_dashboard_payload(
                 "holdings": shock_dict["holdings"],
             },
             "series_meta": hist_dict["series_meta"],
+            "fund_proxy": _summarize_fund_proxies(holdings_list, fund_mapping),
             "assumptions": shock_dict["assumptions"],
             "excluded_factors": shock_dict["excluded_factors"],
         }
@@ -710,6 +768,7 @@ def build_dashboard_payload(
             "holdings": shock_dict["holdings"],
         },
         "series_meta": hist_dict["series_meta"],
+        "fund_proxy": _summarize_fund_proxies(snap.holdings, fund_mapping),
         "assumptions": shock_dict["assumptions"],
         "excluded_factors": shock_dict["excluded_factors"],
     }
@@ -903,6 +962,10 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
     def _valuation_source(self) -> Optional[ValuationSource]:
         return getattr(self.server, "valuation_source", None)
 
+    @property
+    def _fund_mapping(self) -> Optional[dict[str, str | FundBenchmark]]:
+        return getattr(self.server, "fund_mapping", None)
+
     def _get_market_index_strip_payload(self) -> dict[str, Any]:
         injected = self._index_source
         if injected is not None:
@@ -1046,6 +1109,7 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                     tickers=tickers_raw,
                     source=self._market_source if req_mode == "market" else None,
                     local_bundle=self._local_bundle,
+                    fund_mapping=self._fund_mapping,
                 )
                 self._send_json(HTTPStatus.OK, payload)
                 return
@@ -1294,6 +1358,7 @@ def create_dashboard_server(
     market_source: Optional[PriceSource] = None,
     index_source: Optional[PriceSource] = None,
     valuation_source: Optional[ValuationSource] = None,
+    fund_mapping: Optional[dict[str, str | FundBenchmark]] = None,
     rf_fetcher: Any = None,
     holdings_store_path: Optional[str | Path] = DEFAULT_HOLDINGS_STORE_PATH,
 ) -> ThreadingHTTPServer:
@@ -1318,6 +1383,7 @@ def create_dashboard_server(
     server.market_source = market_source  # type: ignore[attr-defined]
     server.index_source = index_source  # type: ignore[attr-defined]
     server.valuation_source = valuation_source  # type: ignore[attr-defined]
+    server.fund_mapping = fund_mapping  # type: ignore[attr-defined]
     server._index_strip_cache = None  # type: ignore[attr-defined]
     server.rf_fetcher = rf_fetcher  # type: ignore[attr-defined]
     return server

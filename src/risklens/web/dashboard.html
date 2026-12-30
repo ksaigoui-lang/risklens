@@ -1018,6 +1018,72 @@
     }
 
     /* ========================================================================
+     * FUND PROXY SECTION (Mapped `指数近似` + Separated Unmapped Warning)
+     * ======================================================================== */
+    .fund-proxy-card {
+      margin-bottom: var(--sp-2);
+    }
+
+    .fund-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-1);
+      margin-top: var(--sp-1);
+    }
+
+    .fund-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-1) var(--sp-2);
+      padding: var(--sp-1) var(--sp-2);
+      border-radius: var(--radius-control);
+      background: var(--bg);
+    }
+
+    .fund-row-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--sp-1);
+      min-width: 0;
+    }
+
+    .fund-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px var(--sp-1);
+      border-radius: var(--radius-tag);
+      font-size: var(--fs-xs);
+      font-weight: 500;
+      background: var(--accent-tint);
+      border: 1px solid var(--accent-border);
+      color: var(--accent-ink);
+      white-space: nowrap;
+    }
+
+    .fund-unmapped-box {
+      margin-top: var(--sp-2);
+      padding: var(--sp-2);
+      border-radius: var(--radius-panel);
+      border: 1.5px dashed var(--assump-border);
+      background: var(--surface);
+    }
+
+    .fund-unmapped-title {
+      font-size: var(--fs-xs);
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: var(--sp-1);
+    }
+
+    .fund-unmapped-warn {
+      font-size: var(--fs-xs);
+      color: var(--muted);
+    }
+
+    /* ========================================================================
      * ROW 3: Local Holdings Persistence Card (Full Width)
      * ======================================================================== */
     .holdings-form-head {
@@ -1418,6 +1484,21 @@
       </div>
     </main>
 
+    <!-- FUND PROXY SECTION (shown when FUND-CASH-* holdings exist) -->
+    <section id="cardFundProxy" class="card fund-proxy-card" aria-label="投信の指数近似・未設定警告" hidden>
+      <div>
+        <div class="card-top">
+          <h2 class="card-label">投資信託の指数近似（連動指数マッピング）</h2>
+          <span class="card-note" id="fundProxyNote">基準価額ではなく連動指数の終値で近似</span>
+        </div>
+        <div id="fundMappedList" class="fund-list"></div>
+        <div id="fundUnmappedBox" class="fund-unmapped-box" hidden>
+          <div class="fund-unmapped-title">マッピング未設定の投信（集計対象外・警告）</div>
+          <div id="fundUnmappedList" class="fund-list"></div>
+        </div>
+      </div>
+    </section>
+
     <!-- ROW 3: Local Holdings Persistence (gitignored local file) -->
     <section id="cardLocalHoldings" class="card" aria-label="ローカル保有の入力・保存">
       <div>
@@ -1784,6 +1865,43 @@
 
         // Hero Scenario Chart
         renderScenarioChart(data);
+
+        // Fund Proxy Section (mapped `指数近似` + separated unmapped warning)
+        const fp = data.fund_proxy || {};
+        const fpCard = $("cardFundProxy");
+        if (fp.has_funds) {
+          fpCard.hidden = false;
+          const mapped = fp.approximations || [];
+          $("fundMappedList").innerHTML = mapped.length
+            ? mapped.map((f) => {
+                const hedgeNote = f.currency === "USD" ? (f.fx_hedged ? "USD・為替ヘッジあり" : "USD・為替ヘッジなし") : "JPY";
+                return (
+                  '<div class="fund-row">' +
+                    '<div class="fund-row-left">' +
+                      '<span class="fund-badge">' + esc(f.badge || "指数近似") + "</span>" +
+                      "<strong>" + esc(f.name) + "</strong>" +
+                      '<span class="card-note">連動指数：' + esc(f.benchmark) + "（" + esc(hedgeNote) + "）</span>" +
+                    "</div>" +
+                    '<span class="num">' + fmtJpyHtml(f.value_jpy, false, true) + "</span>" +
+                  "</div>"
+                );
+              }).join("")
+            : '<div class="beta-note">指数近似が設定された投信はありません。</div>';
+
+          const unmapped = fp.unmapped_funds || [];
+          $("fundUnmappedBox").hidden = unmapped.length === 0;
+          $("fundUnmappedList").innerHTML = unmapped.map((f) => (
+            '<div class="fund-row">' +
+              '<div class="fund-row-left">' +
+                "<strong>" + esc(f.name) + "</strong>" +
+                '<span class="fund-unmapped-warn">' + esc(f.warning) + "</span>" +
+              "</div>" +
+              '<span class="num">' + fmtJpyHtml(f.value_jpy, false, true) + "</span>" +
+            "</div>"
+          )).join("");
+        } else {
+          fpCard.hidden = true;
+        }
 
         // Assumptions details
         $("metaHistoryLine").textContent =
