@@ -24,14 +24,21 @@ nav{font-size:13px}label{cursor:pointer;display:inline-flex;align-items:center;g
 .gauge-dot{position:absolute;top:50%;width:10px;height:10px;border-radius:50%;background:#6d5ce7;border:2px solid #ffffff;transform:translate(-50%,-50%)}
 .gauge-scale{display:flex;justify-content:space-between;font-size:11px;color:#616478;font-variant-numeric:tabular-nums}
 .metric-note{font-size:12px;color:#616478;line-height:1.4}
+.candidates-box{background:white;border:1px solid #d5cde8;border-radius:12px;padding:12px 14px;margin:10px 0 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.candidates-box[hidden]{display:none}
+.cand-btn{background:#f4f2fc;color:#18181b;border:1px solid #c9bfe8;border-radius:8px;padding:8px 12px;min-height:40px;font-size:13px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.cand-btn:hover{background:#e9e4fa;border-color:#6d5ce7}
+.cand-btn strong{color:#4c3cb8;font-weight:700}
+.cand-exch{font-size:11px;color:#616478}
 @media(max-width:760px){.val-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){form{flex-direction:column;align-items:stretch}input,button{width:100%}.detail-grid,.val-grid{grid-template-columns:1fr}}
+@media(max-width:600px){form{flex-direction:column;align-items:stretch}input,button{width:100%}.cand-btn{width:100%;justify-content:space-between}.detail-grid,.val-grid{grid-template-columns:1fr}}
 </style>
 <header><b>RiskLens</b><small>過去データ ｜ 日次終値</small><!--portfolio--></header>
 <h1>個別銘柄の推移</h1>
-<form><input aria-label="ティッカー" value="DEMO" required maxlength="10"><button>取得</button></form>
-<small>例　AAPL ・ 7203.T ・ DEMO（合成）</small>
+<form><input aria-label="銘柄名またはティッカー" value="DEMO" required placeholder="例：NVIDIA・フジクラ・NVDA・5803.T"><button>取得</button></form>
+<small>例　NVIDIA・フジクラ・NVDA・5803.T・AAPL・7203.T・DEMO（合成）</small>
 <output aria-live="polite"></output>
+<div id="candidatesBox" class="candidates-box" hidden aria-label="銘柄候補"></div>
 <main hidden>
 <section><h2 id="title"></h2><nav></nav><canvas id="price"></canvas></section>
 <section id="stretchSection"><h2>価格位置・Stretch ゲージ（過去終値ベース）</h2><div id="stretchGrid" class="detail-grid"></div></section>
@@ -127,22 +134,59 @@ function renderValuation(val){
     return '<div class="metric-box"><div class="metric-head"><span>'+esc(sp.label)+'</span><span>実績値</span></div><div class="metric-val">'+esc(valStr)+'</div>'+distHtml+'</div>';
   }).join('');
 }
+function renderCandidates(candidates){
+  const box=$('#candidatesBox');
+  if(!candidates||!candidates.length){box.hidden=true;box.innerHTML='';return}
+  box.innerHTML=candidates.map(c=>
+    '<button type="button" class="cand-btn" data-symbol="'+esc(c.symbol)+'">'
+      +'<strong>'+esc(c.symbol)+'</strong>'
+      +'<span>'+esc(c.name||c.symbol)+'</span>'
+      +(c.exchange?'<span class="cand-exch">('+esc(c.exchange)+')</span>':'')
+    +'</button>'
+  ).join('');
+  box.querySelectorAll('.cand-btn').forEach(btn=>{
+    btn.onclick=()=>{
+      $('input').value=btn.dataset.symbol;
+      $('form').requestSubmit();
+    };
+  });
+  box.hidden=false;
+}
 $('form').onsubmit=async e=>{
   e.preventDefault();
-  const ticker=$('input').value.trim().toUpperCase();
+  const rawQuery=$('input').value.trim();
   $('main').hidden=true;
+  renderCandidates([]);
   $('button').disabled=true;
   $('output').textContent='取得中…';
   try{
-    const [data, detail]=await Promise.all([
-      fetch('/history?ticker='+encodeURIComponent(ticker)).then(r=>r.json()),
-      fetch('/api/stock-detail?ticker='+encodeURIComponent(ticker)).then(r=>r.ok?r.json():null).catch(()=>null),
+    const [histRes, detail]=await Promise.all([
+      fetch('/history?ticker='+encodeURIComponent(rawQuery)).then(async r=>({
+        ok:r.ok,
+        resolved:r.headers.get('X-Resolved-Ticker')||'',
+        data:await r.json(),
+      })),
+      fetch('/api/stock-detail?ticker='+encodeURIComponent(rawQuery)).then(r=>r.ok?r.json():null).catch(()=>null),
     ]);
-    if(data.error)throw Error(data.error);
+    const data=histRes.data;
+    if(data&&data.error_code==='ambiguous_ticker'&&Array.isArray(data.candidates)&&data.candidates.length){
+      $('output').textContent='「'+rawQuery+'」に複数の候補が見つかりました。以下から銘柄を選択してください。';
+      renderCandidates(data.candidates);
+      return;
+    }
+    if(!histRes.ok||!Array.isArray(data)){
+      throw Error((data&&(data.error||data.message))||'取得できませんでした');
+    }
+    const resolvedTicker=(histRes.resolved||(detail&&detail.ticker)||rawQuery).toUpperCase();
     rows=data.map(r=>({...r,pct:100*r.drawdown}));
     const last=rows.at(-1);
-    $('output').textContent=(ticker==='DEMO'?'合成デモ':ticker+' ｜ 過去の観測値')+'　'+last.date+' まで ・ '+rows.length+' 日';
-    $('#title').textContent='終値　'+last.close.toFixed(2)+(ticker.endsWith('.T')?' 円':' USD　／　'+last.jpy.toFixed(2)+' 円');
+    const displayLabel=resolvedTicker==='DEMO'
+      ?'合成デモ'
+      :(rawQuery.toUpperCase()!==resolvedTicker
+        ?rawQuery+' → '+resolvedTicker+' ｜ 過去の観測値'
+        :resolvedTicker+' ｜ 過去の観測値');
+    $('output').textContent=displayLabel+'　'+last.date+' まで ・ '+rows.length+' 日';
+    $('#title').textContent='終値　'+last.close.toFixed(2)+(resolvedTicker.endsWith('.T')?' 円':' USD　／　'+last.jpy.toFixed(2)+' 円');
     $('#loss').textContent='円建てドローダウン　'+last.pct.toFixed(2)+' %';
     $('#strength').textContent='RSI（14日）　'+(last.rsi?.toFixed(1)??'—');
     renderStretch(detail&&detail.stretch);

@@ -17,7 +17,7 @@ import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Optional, Sequence
+from typing import Any, Mapping, Optional, Sequence
 from urllib.parse import parse_qs, urlsplit
 
 import pandas as pd
@@ -62,6 +62,11 @@ from risklens.report_export import (
 from risklens.risk_metrics import compute_historical_risk_report, historical_risk_to_dict
 from risklens.rolling_comparison import RollingComparison
 from risklens.stretch import stretch as compute_stretch
+from risklens.ticker_resolver import (
+    AmbiguousTickerError,
+    TickerSearchProvider,
+    resolve_ticker,
+)
 from risklens.valuation import ValuationSource, YahooMetrics, valuation as compute_valuation
 from risklens.shock import (
     AssetClass,
@@ -878,11 +883,11 @@ def build_stock_detail_payload(
     *,
     price_source: Optional[PriceSource] = None,
     valuation_source: Optional[ValuationSource] = None,
+    search_provider: Optional[TickerSearchProvider] = None,
 ) -> dict[str, Any]:
     """Build stock-detail stretch & valuation payload using existing `stretch` and `valuation` layers."""
-    sym = (ticker or "").strip().upper()
-    if not sym:
-        raise ValueError("ティッカーを指定してください")
+    resolved = resolve_ticker(ticker, search_provider=search_provider)
+    sym = resolved.symbol
 
     if sym == "DEMO":
         demo_src = DemoChartSource()
@@ -902,6 +907,9 @@ def build_stock_detail_payload(
         }
         return {
             "ticker": "DEMO",
+            "query": resolved.query,
+            "resolved_name": resolved.name,
+            "resolution_source": resolved.source,
             "is_demo": True,
             "as_of": pd.Timestamp(close.index[-1]).strftime("%Y-%m-%d") if len(close) else None,
             "n_sessions": int(len(close)),
@@ -918,6 +926,9 @@ def build_stock_detail_payload(
     val_data = compute_valuation(v_src, sym)
     return {
         "ticker": sym,
+        "query": resolved.query,
+        "resolved_name": resolved.name,
+        "resolution_source": resolved.source,
         "is_demo": False,
         "as_of": pd.Timestamp(close.index[-1]).strftime("%Y-%m-%d") if len(close) else None,
         "n_sessions": int(len(close)),
@@ -1009,20 +1020,56 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
         }
         return host_header in allowed
 
-    def _send_bytes(self, status: HTTPStatus, content_type: str, data: bytes) -> None:
+    @property
+    def _ticker_search_provider(self) -> Optional[TickerSearchProvider]:
+        return getattr(self.server, "ticker_search_provider", None)
+
+    def _send_bytes(
+        self,
+        status: HTTPStatus,
+        content_type: str,
+        data: bytes,
+        *,
+        extra_headers: Optional[Mapping[str, str]] = None,
+    ) -> None:
         self.send_response(int(status))
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
+        if extra_headers:
+            for k, v in extra_headers.items():
+                self.send_header(k, v)
         self.end_headers()
         self.wfile.write(data)
 
-    def _send_json(self, status: HTTPStatus, body: dict[str, Any]) -> None:
+    def _send_json(
+        self,
+        status: HTTPStatus,
+        body: dict[str, Any],
+        *,
+        extra_headers: Optional[Mapping[str, str]] = None,
+    ) -> None:
         encoded = json.dumps(body, ensure_ascii=False, allow_nan=False).encode("utf-8")
-        self._send_bytes(status, "application/json; charset=utf-8", encoded)
+        self._send_bytes(
+            status,
+            "application/json; charset=utf-8",
+            encoded,
+            extra_headers=extra_headers,
+        )
 
-    def _send_raw_json(self, status: HTTPStatus, json_text: str) -> None:
-        self._send_bytes(status, "application/json; charset=utf-8", json_text.encode("utf-8"))
+    def _send_raw_json(
+        self,
+        status: HTTPStatus,
+        json_text: str,
+        *,
+        extra_headers: Optional[Mapping[str, str]] = None,
+    ) -> None:
+        self._send_bytes(
+            status,
+            "application/json; charset=utf-8",
+            json_text.encode("utf-8"),
+            extra_headers=extra_headers,
+        )
 
     def _send_html(self, html_text: str) -> None:
         self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", html_text.encode("utf-8"))
@@ -1138,8 +1185,13 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                     ticker,
                     price_source=self._market_source,
                     valuation_source=self._valuation_source,
+                    search_provider=self._ticker_search_provider,
                 )
-                self._send_json(HTTPStatus.OK, detail)
+                self._send_json(
+                    HTTPStatus.OK,
+                    detail,
+                    extra_headers={"X-Resolved-Ticker": str(detail["ticker"])},
+                )
                 return
 
             if path == "/api/initial":
@@ -1157,12 +1209,20 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/history":
-                ticker = query.get("ticker", [""])[0]
-                if ticker == "DEMO":
-                    body = chart_json(DemoChartSource(), ticker, "2024-01-01", "2027-01-01")
+                raw_ticker = query.get("ticker", [""])[0]
+                resolved = resolve_ticker(
+                    raw_ticker,
+                    search_provider=self._ticker_search_provider,
+                )
+                if resolved.symbol == "DEMO":
+                    body = chart_json(DemoChartSource(), resolved.symbol, "2024-01-01", "2027-01-01")
                 else:
-                    body = chart_json(self._market_source, ticker, *chart_period())
-                self._send_raw_json(HTTPStatus.OK, body)
+                    body = chart_json(self._market_source, resolved.symbol, *chart_period())
+                self._send_raw_json(
+                    HTTPStatus.OK,
+                    body,
+                    extra_headers={"X-Resolved-Ticker": resolved.symbol},
+                )
                 return
 
             if path == "/basket":
@@ -1204,6 +1264,18 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                     return
                 self._send_raw_json(HTTPStatus.OK, json.dumps(opt_payload, allow_nan=False))
                 return
+        except AmbiguousTickerError as exc:
+            self._send_json(
+                HTTPStatus.BAD_REQUEST,
+                {
+                    "error_code": exc.error_code,
+                    "message": str(exc),
+                    "error": str(exc),
+                    "query": exc.query,
+                    "candidates": [c.to_dict() for c in exc.candidates],
+                },
+            )
+            return
         except (ShockCalculationError, PriceError, ValueError) as exc:
             self._send_json(
                 HTTPStatus.BAD_REQUEST,
@@ -1375,6 +1447,7 @@ def create_dashboard_server(
     fund_mapping: Optional[dict[str, str | FundBenchmark]] = None,
     rf_fetcher: Any = None,
     holdings_store_path: Optional[str | Path] = DEFAULT_HOLDINGS_STORE_PATH,
+    ticker_search_provider: Optional[TickerSearchProvider] = None,
 ) -> ThreadingHTTPServer:
     """Create a loopback-only unified Dashboard ThreadingHTTPServer; refuses external bindings."""
     if host not in ALLOWED_LOOPBACK_HOSTS:
@@ -1400,4 +1473,5 @@ def create_dashboard_server(
     server.fund_mapping = fund_mapping  # type: ignore[attr-defined]
     server._index_strip_cache = None  # type: ignore[attr-defined]
     server.rf_fetcher = rf_fetcher  # type: ignore[attr-defined]
+    server.ticker_search_provider = ticker_search_provider  # type: ignore[attr-defined]
     return server
