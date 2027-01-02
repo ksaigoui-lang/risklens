@@ -607,7 +607,7 @@
       white-space: nowrap;
     }
 
-    /* Vertical-bar sparkline wave inside Hero Total Card */
+    /* Equity curve inside Hero Total Card (full daily series + Max DD + benchmarks) */
     .sparkline-block {
       padding-top: var(--sp-1);
       border-top: 1px solid var(--border);
@@ -615,6 +615,7 @@
 
     .sparkline-head {
       display: flex;
+      flex-wrap: wrap;
       align-items: baseline;
       justify-content: space-between;
       gap: var(--sp-1);
@@ -623,8 +624,24 @@
       color: var(--muted);
     }
 
+    .equity-head-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--sp-2);
+    }
+
+    .equity-mdd-label {
+      font-family: var(--font-num);
+      font-size: var(--fs-xs);
+      font-weight: 600;
+      color: var(--loss);
+      font-variant-numeric: tabular-nums lining-nums;
+      white-space: nowrap;
+    }
+
     .sparkline-wrap {
-      height: 56px;
+      height: 116px;
       width: 100%;
       display: flex;
       align-items: flex-end;
@@ -632,9 +649,48 @@
 
     .sparkline-svg {
       width: 100%;
-      height: 56px;
+      height: 116px;
       display: block;
       overflow: visible;
+    }
+
+    .equity-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-top: 6px;
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums lining-nums;
+    }
+
+    .equity-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .eq-swatch {
+      display: inline-block;
+      width: 12px;
+      height: 2px;
+      border-radius: 1px;
+    }
+
+    .eq-swatch-dd {
+      width: 10px;
+      height: 8px;
+      border-radius: 2px;
+      background: rgba(239, 68, 68, 0.28);
+      border: 1px solid #ef4444;
+    }
+
+    .eq-val {
+      font-family: var(--font-num);
+      font-weight: 600;
+      color: var(--text-soft);
     }
 
     /* ========================================================================
@@ -1457,10 +1513,14 @@
       </div>
       <div class="sparkline-block">
         <div class="sparkline-head">
-          <span id="totalSparkTitle">Equity Curve</span>
+          <div class="equity-head-left">
+            <span id="totalSparkTitle">Equity Curve (Start = 100)</span>
+            <span id="equityMddLabel" class="equity-mdd-label"></span>
+          </div>
           <span id="totalSparkDays">250D</span>
         </div>
         <div class="sparkline-wrap" id="totalSparkline" aria-hidden="true"></div>
+        <div class="equity-legend" id="equityLegend" aria-label="Equity Curve Legend"></div>
       </div>
     </section>
 
@@ -1788,40 +1848,142 @@
         $("marketBar").hidden = activeMode !== "market";
       }
 
-      function renderSparkline(points) {
+      function renderSparkline(equityCurve, fallbackPoints) {
         const host = $("totalSparkline");
-        if (!Array.isArray(points) || points.length < 2) {
+        const mddEl = $("equityMddLabel");
+        const legendEl = $("equityLegend");
+
+        const hasFull = equityCurve && Array.isArray(equityCurve.portfolio) && equityCurve.portfolio.length >= 2;
+        const portNums = hasFull
+          ? equityCurve.portfolio.map(Number).filter(Number.isFinite)
+          : (Array.isArray(fallbackPoints) ? fallbackPoints.map(Number).filter(Number.isFinite) : []);
+
+        if (portNums.length < 2) {
           host.innerHTML = "";
+          if (mddEl) mddEl.textContent = "";
+          if (legendEl) legendEl.innerHTML = "";
           return;
         }
-        const nums = points.map(Number).filter(Number.isFinite);
-        if (nums.length < 2) {
-          host.innerHTML = "";
-          return;
-        }
-        const minV = Math.min(...nums);
-        const maxV = Math.max(...nums);
-        const span = Math.max(1e-9, maxV - minV);
-        const n = nums.length;
-        const w = 640;
-        const h = 56;
-        const padTop = 6;
-        const padBottom = 4;
-        const plotH = h - padTop - padBottom;
-        const pts = nums.map((v, idx) => {
-          const x = (idx / (n - 1)) * w;
-          const y = padTop + (1 - (v - minV) / span) * plotH;
-          return [x, y];
+
+        const benches = (hasFull && equityCurve.benchmarks && typeof equityCurve.benchmarks === "object")
+          ? equityCurve.benchmarks
+          : {};
+        const benchSpecs = [
+          { key: "sp500", label: "S&P 500", color: "#60a5fa" },
+          { key: "nikkei", label: "Nikkei 225", color: "#a78bfa" },
+        ];
+        const activeBenches = benchSpecs
+          .map((sp) => {
+            const b = benches[sp.key];
+            if (!b || !Array.isArray(b.values) || b.values.length !== portNums.length) return null;
+            const vals = b.values.map(Number);
+            if (!vals.every(Number.isFinite)) return null;
+            return { ...sp, values: vals };
+          })
+          .filter(Boolean);
+
+        const allVals = portNums.slice();
+        activeBenches.forEach((b) => {
+          for (let i = 0; i < b.values.length; i += 1) allVals.push(b.values[i]);
         });
-        const linePts = pts.map(([x, y]) => x.toFixed(1) + "," + y.toFixed(1)).join(" ");
-        const areaPts = "0," + h + " " + linePts + " " + w + "," + h;
-        const last = pts[pts.length - 1];
+        if (hasFull) allVals.push(100);
+
+        const minV = Math.min(...allVals);
+        const maxV = Math.max(...allVals);
+        const span = Math.max(1e-9, maxV - minV);
+        const n = portNums.length;
+        const w = 640;
+        const h = 116;
+        const padTop = 8;
+        const padBottom = 8;
+        const plotH = h - padTop - padBottom;
+        const toX = (idx) => (idx / (n - 1)) * w;
+        const toY = (v) => padTop + (1 - (v - minV) / span) * plotH;
+
+        const portPts = portNums.map((v, idx) => [toX(idx), toY(v)]);
+        const portLine = portPts.map(([x, y]) => x.toFixed(1) + "," + y.toFixed(1)).join(" ");
+        const portArea = "0," + h + " " + portLine + " " + w + "," + h;
+        const lastPt = portPts[portPts.length - 1];
+        const lastVal = portNums[portNums.length - 1];
+
+        // Baseline y=100 reference line
+        const baseY = toY(100);
+        const baseLineSvg = hasFull
+          ? '<line x1="0" y1="' + baseY.toFixed(1) + '" x2="' + w + '" y2="' + baseY.toFixed(1) + '" stroke="rgba(255,255,255,0.12)" stroke-width="1" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" />'
+          : "";
+
+        // Max Drawdown shaded region (reusing existing risk_metrics max_drawdown peak -> trough)
+        const mdd = (hasFull && equityCurve.max_drawdown) ? equityCurve.max_drawdown : null;
+        let ddSvg = "";
+        let hasDdRegion = false;
+        if (
+          mdd &&
+          Number.isInteger(mdd.peak_idx) &&
+          Number.isInteger(mdd.trough_idx) &&
+          mdd.peak_idx >= 0 &&
+          mdd.trough_idx > mdd.peak_idx &&
+          mdd.trough_idx < n
+        ) {
+          hasDdRegion = true;
+          const xStart = toX(mdd.peak_idx);
+          const xEnd = toX(mdd.trough_idx);
+          const ddSegPts = portPts.slice(mdd.peak_idx, mdd.trough_idx + 1);
+          const ddSegLine = ddSegPts.map(([x, y]) => x.toFixed(1) + "," + y.toFixed(1)).join(" ");
+          const ddPoly =
+            xStart.toFixed(1) + "," + h + " " + ddSegLine + " " + xEnd.toFixed(1) + "," + h;
+          const troughPt = portPts[mdd.trough_idx];
+          ddSvg =
+            '<rect x="' + xStart.toFixed(1) + '" y="0" width="' + Math.max(1.5, xEnd - xStart).toFixed(1) + '" height="' + h + '" fill="#ef4444" fill-opacity="0.12" />' +
+            '<polygon points="' + ddPoly + '" fill="#ef4444" fill-opacity="0.18" />' +
+            '<polyline fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="' + ddSegLine + '" />' +
+            '<circle cx="' + troughPt[0].toFixed(1) + '" cy="' + troughPt[1].toFixed(1) + '" r="3" fill="#ef4444" vector-effect="non-scaling-stroke" />';
+        }
+
+        if (mddEl) {
+          if (mdd && mdd.rate !== null && mdd.rate !== undefined && Number.isFinite(Number(mdd.rate))) {
+            const ddPct = (Number(mdd.rate) * 100).toFixed(1) + "%";
+            const datePart = mdd.trough_date ? "（" + mdd.trough_date + "）" : "";
+            mddEl.textContent = "Max DD " + ddPct + datePart;
+          } else {
+            mddEl.textContent = "";
+          }
+        }
+
+        // Benchmark overlay lines
+        const benchSvg = activeBenches.map((b) => {
+          const pts = b.values.map((v, idx) => toX(idx).toFixed(1) + "," + toY(v).toFixed(1)).join(" ");
+          return '<polyline fill="none" stroke="' + b.color + '" stroke-opacity="0.65" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="' + pts + '" />';
+        }).join("");
+
         host.innerHTML =
           '<svg class="sparkline-svg" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none">' +
-            '<polygon points="' + areaPts + '" fill="#2ec976" fill-opacity="0.14" />' +
-            '<polyline fill="none" stroke="#2ec976" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="' + linePts + '" />' +
-            '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="3.5" fill="#d9f94e" vector-effect="non-scaling-stroke" />' +
+            baseLineSvg +
+            '<polygon points="' + portArea + '" fill="#2ec976" fill-opacity="0.10" />' +
+            benchSvg +
+            '<polyline fill="none" stroke="#2ec976" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="' + portLine + '" />' +
+            ddSvg +
+            '<circle cx="' + lastPt[0].toFixed(1) + '" cy="' + lastPt[1].toFixed(1) + '" r="3" fill="#2ec976" vector-effect="non-scaling-stroke" />' +
           "</svg>";
+
+        if (legendEl) {
+          const items = [
+            '<span class="equity-legend-item"><span class="eq-swatch" style="background:#2ec976"></span>Portfolio' +
+              (hasFull ? ' <span class="eq-val">' + lastVal.toFixed(1) + "</span>" : "") +
+            "</span>",
+          ];
+          activeBenches.forEach((b) => {
+            const bLast = b.values[b.values.length - 1];
+            items.push(
+              '<span class="equity-legend-item"><span class="eq-swatch" style="background:' + b.color + '"></span>' +
+                esc(b.label) + ' <span class="eq-val">' + bLast.toFixed(1) + "</span>" +
+              "</span>"
+            );
+          });
+          if (hasDdRegion) {
+            items.push('<span class="equity-legend-item"><span class="eq-swatch-dd"></span>Max DD</span>');
+          }
+          legendEl.innerHTML = items.join("");
+        }
       }
 
       function renderScenarioChart(data) {
@@ -1937,7 +2099,7 @@
           .join(" · ");
         $("totalCompText").textContent = acSummary || "—";
         $("totalSparkDays").textContent = (sm.n_observations || 250) + "D";
-        renderSparkline(data.sparkline);
+        renderSparkline(data.equity_curve, data.sparkline);
 
         // KPI 2: VaR 95% & ES
         const v95 = data.var_es_95;
@@ -2310,7 +2472,7 @@
         }
       });
 
-      function buildIndexSparkSvg(points) {
+      function buildIndexSparkSvg(points, changePct) {
         if (!Array.isArray(points) || points.length < 2) return "";
         const nums = points.map(Number).filter(Number.isFinite);
         if (nums.length < 2) return "";
@@ -2324,9 +2486,13 @@
           const y = h - 3 - ((v - minV) / span) * (h - 6);
           return x.toFixed(1) + "," + y.toFixed(1);
         }).join(" ");
+        const chg = Number(changePct);
+        const strokeColor = Number.isFinite(chg)
+          ? (chg < -1e-12 ? "#ef4444" : (chg > 1e-12 ? "#2ec976" : "#8e93a2"))
+          : "#8e93a2";
         return (
           '<svg viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none">' +
-            '<polyline fill="none" stroke="#2ec976" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" points="' + coords + '" />' +
+            '<polyline fill="none" stroke="' + strokeColor + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" points="' + coords + '" />' +
           "</svg>"
         );
       }
@@ -2335,6 +2501,7 @@
         const host = $("marketIndexStrip");
         const list = (payload && Array.isArray(payload.indices)) ? payload.indices : [];
         if (!list.length) return;
+        const periodLabel = (payload && Number(payload.sparkline_days) > 0 ? Number(payload.sparkline_days) : 30) + "D";
         const idxEn = { sp500: "S&P 500", nasdaq: "NASDAQ", nikkei: "Nikkei 225", topix: "TOPIX" };
         const reasonEn = { "Yahoo未提供": "Yahoo N/A", "yfinance未導入": "yfinance N/A", "通信失敗": "Network error", "通信タイムアウト": "Timeout", "データ不足": "Insufficient data" };
         host.innerHTML = list.map((item) => {
@@ -2349,6 +2516,7 @@
                 "</div>" +
                 '<div class="index-price-row">' +
                   '<span class="index-unavail">N/A</span>' +
+                  '<span class="index-date">' + esc(periodLabel) + "</span>" +
                 "</div>" +
                 '<div class="index-spark"><span class="index-spark-empty">' + esc(reasonText) + "</span></div>" +
               "</article>"
@@ -2368,8 +2536,9 @@
               "</div>" +
               '<div class="index-price-row">' +
                 '<span class="index-price">' + esc(closeStr) + "</span>" +
+                '<span class="index-date">' + esc(periodLabel) + "</span>" +
               "</div>" +
-              '<div class="index-spark" aria-hidden="true">' + buildIndexSparkSvg(item.sparkline) + "</div>" +
+              '<div class="index-spark" aria-hidden="true">' + buildIndexSparkSvg(item.sparkline, item.change_pct) + "</div>" +
             "</article>"
           );
         }).join("");

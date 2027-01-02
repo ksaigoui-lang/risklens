@@ -360,6 +360,135 @@ def _build_scenario_cards(
     return out
 
 
+EQUITY_BENCHMARK_SPECS: tuple[tuple[str, str, str], ...] = (
+    ("sp500", "^GSPC", "S&P 500"),
+    ("nikkei", "^N225", "Nikkei 225"),
+)
+
+
+def _align_benchmark_to_index(
+    series: pd.Series,
+    target_index: pd.Index,
+) -> Optional[list[float]]:
+    """Normalize a benchmark close series to 100.0 at start, aligned to `target_index`."""
+    valid = series.dropna().astype(float)
+    valid = valid[valid > 0.0]
+    n = len(target_index)
+    if len(valid) < 2 or n < 2:
+        return None
+
+    # Check calendar overlap between benchmark dates and portfolio dates
+    idx = pd.DatetimeIndex(target_index)
+    overlap = len(valid.index.intersection(idx))
+    if overlap >= min(30, max(2, n // 2)):
+        aligned = valid.reindex(idx, method="ffill").bfill()
+    else:
+        # Synthetic demo dates may not overlap real calendar dates; align latest N sessions
+        tail = valid.tail(n)
+        if len(tail) < 2:
+            return None
+        if len(tail) < n:
+            pad_len = n - len(tail)
+            vals = [float(tail.iloc[0])] * pad_len + [float(v) for v in tail.tolist()]
+            base = vals[0]
+            return [round(v / base * 100.0, 2) for v in vals]
+        aligned = tail
+
+    first = float(aligned.iloc[0])
+    if first <= 0.0 or not pd.notna(first):
+        return None
+    norm = (aligned / first) * 100.0
+    return [round(float(v), 2) for v in norm.tolist()]
+
+
+def _build_equity_curve_payload(
+    portfolio_returns: pd.Series,
+    max_drawdown: Mapping[str, Any],
+    *,
+    benchmark_source: Optional[PriceSource] = None,
+    preloaded_benchmarks: Optional[Mapping[str, pd.Series]] = None,
+) -> dict[str, Any]:
+    """Build full-resolution normalized (start=100) equity curve + existing Max DD + benchmark overlays.
+
+    Strictly reuses `max_drawdown` from `risk_metrics.compute_max_drawdown_summary` (no new DD logic).
+    Benchmark fetch failures degrade gracefully to portfolio-only.
+    """
+    clean = portfolio_returns.dropna()
+    if len(clean) < 2:
+        return {
+            "dates": [],
+            "portfolio": [],
+            "benchmarks": {},
+            "max_drawdown": {
+                "rate": max_drawdown.get("full_period_mdd_rate"),
+                "peak_date": max_drawdown.get("full_peak_date"),
+                "trough_date": max_drawdown.get("full_trough_date"),
+                "peak_idx": None,
+                "trough_idx": None,
+            },
+            "n_observations": int(len(clean)),
+        }
+
+    wealth = (1.0 + clean).cumprod()
+    start_w = float(wealth.iloc[0])
+    if start_w <= 0.0:
+        port_norm = [100.0] * len(clean)
+    else:
+        port_norm = [round(float(v) / start_w * 100.0, 2) for v in wealth.tolist()]
+
+    dates = [pd.Timestamp(d).strftime("%Y-%m-%d") for d in clean.index]
+    date_to_idx = {d: i for i, d in enumerate(dates)}
+
+    peak_date = max_drawdown.get("full_peak_date")
+    trough_date = max_drawdown.get("full_trough_date")
+    peak_idx = date_to_idx.get(peak_date) if isinstance(peak_date, str) else None
+    trough_idx = date_to_idx.get(trough_date) if isinstance(trough_date, str) else None
+
+    benchmarks_out: dict[str, dict[str, Any]] = {}
+    preloaded = preloaded_benchmarks or {}
+    today = date.today()
+    # Fetch a 400-calendar-day window ending tomorrow so >= 250 trading sessions are available
+    fetch_end = (today + timedelta(days=1)).isoformat()
+    fetch_start = (today - timedelta(days=430)).isoformat()
+
+    for key, symbol, label in EQUITY_BENCHMARK_SPECS:
+        try:
+            raw_series: Optional[pd.Series] = None
+            if symbol in preloaded and preloaded[symbol] is not None:
+                raw_series = preloaded[symbol]
+            elif benchmark_source is not None:
+                loaded, _ = load_prices(
+                    benchmark_source, [symbol], fetch_start, fetch_end, include_fx=False
+                )
+                raw_series = loaded.get(symbol)
+            if raw_series is None:
+                continue
+            aligned_vals = _align_benchmark_to_index(raw_series, clean.index)
+            if aligned_vals and len(aligned_vals) == len(port_norm):
+                benchmarks_out[key] = {
+                    "symbol": symbol,
+                    "label": label,
+                    "values": aligned_vals,
+                }
+        except Exception:
+            # Graceful degradation: omit unavailable benchmark without breaking the chart
+            continue
+
+    return {
+        "dates": dates,
+        "portfolio": port_norm,
+        "benchmarks": benchmarks_out,
+        "max_drawdown": {
+            "rate": max_drawdown.get("full_period_mdd_rate"),
+            "peak_date": peak_date,
+            "trough_date": trough_date,
+            "peak_idx": peak_idx,
+            "trough_idx": trough_idx,
+        },
+        "n_observations": int(len(clean)),
+    }
+
+
 def _build_wealth_sparkline(
     portfolio_returns: pd.Series,
     base_jpy: float,
@@ -450,6 +579,7 @@ def build_dashboard_payload(
     mode: str = "demo",
     tickers: Optional[str | Sequence[str]] = None,
     source: Optional[PriceSource] = None,
+    benchmark_source: Optional[PriceSource] = None,
     local_bundle: Optional[LocalPortfolioBundle] = None,
     fund_mapping: Optional[dict[str, str | FundBenchmark]] = None,
     start: Optional[str] = None,
@@ -508,6 +638,11 @@ def build_dashboard_payload(
             hist_report.panel.portfolio_returns,
             float(shock_dict["summary"]["total_base_value_jpy"]),
         )
+        equity_curve = _build_equity_curve_payload(
+            hist_report.panel.portfolio_returns,
+            hist_dict["max_drawdown"],
+            benchmark_source=benchmark_source,
+        )
 
         return {
             "view_mode": "demo",
@@ -527,6 +662,7 @@ def build_dashboard_payload(
                 "holdings": shock_dict["holdings"],
             },
             "sparkline": sparkline,
+            "equity_curve": equity_curve,
             "scenarios": scenarios,
             "var_es_95": hist_dict["var_es_95"],
             "var_es_99": hist_dict["var_es_99"],
@@ -632,6 +768,12 @@ def build_dashboard_payload(
             hist_report.panel.portfolio_returns,
             float(shock_dict["summary"]["total_base_value_jpy"]),
         )
+        equity_curve = _build_equity_curve_payload(
+            hist_report.panel.portfolio_returns,
+            hist_dict["max_drawdown"],
+            benchmark_source=benchmark_source if benchmark_source is not None else price_source,
+            preloaded_benchmarks=bench_series,
+        )
 
         return {
             "view_mode": "market",
@@ -651,6 +793,7 @@ def build_dashboard_payload(
                 "holdings": shock_dict["holdings"],
             },
             "sparkline": sparkline,
+            "equity_curve": equity_curve,
             "scenarios": scenarios,
             "var_es_95": hist_dict["var_es_95"],
             "var_es_99": hist_dict["var_es_99"],
@@ -735,6 +878,11 @@ def build_dashboard_payload(
         hist_report.panel.portfolio_returns,
         float(shock_dict["summary"]["total_base_value_jpy"]),
     )
+    equity_curve = _build_equity_curve_payload(
+        hist_report.panel.portfolio_returns,
+        hist_dict["max_drawdown"],
+        benchmark_source=None,  # Strictly offline in local holdings mode
+    )
     benchmark_beta = {
         "is_available": False,
         "basis": "local_offline_privacy",
@@ -770,6 +918,7 @@ def build_dashboard_payload(
             "holdings": shock_dict["holdings"],
         },
         "sparkline": sparkline,
+        "equity_curve": equity_curve,
         "scenarios": scenarios,
         "var_es_95": hist_dict["var_es_95"],
         "var_es_99": hist_dict["var_es_99"],
@@ -991,6 +1140,37 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
     def _fund_mapping(self) -> Optional[dict[str, str | FundBenchmark]]:
         return getattr(self.server, "fund_mapping", None)
 
+    def _get_equity_benchmark_source(self) -> PriceSource:
+        injected = getattr(self.server, "index_source", None)
+        if injected is not None:
+            return injected
+        lock = getattr(self.server, "state_lock", None)
+        cache_attr = "_equity_bench_cache"
+        base_src = YahooSource()
+
+        class _CachedBenchSource:
+            def close(self_inner, ticker: str, start: str, end: str) -> pd.Series:
+                now = time.monotonic()
+                key = (ticker, start, end)
+                if lock is not None:
+                    with lock:
+                        cache = getattr(self.server, cache_attr, None)
+                        if isinstance(cache, dict) and key in cache:
+                            ts, series = cache[key]
+                            if (now - ts) < MARKET_INDEX_CACHE_TTL_SEC:
+                                return series
+                series = base_src.close(ticker, start, end)
+                if lock is not None:
+                    with lock:
+                        cache = getattr(self.server, cache_attr, None)
+                        if not isinstance(cache, dict):
+                            cache = {}
+                            setattr(self.server, cache_attr, cache)
+                        cache[key] = (now, series)
+                return series
+
+        return _CachedBenchSource()
+
     def _get_market_index_strip_payload(self) -> dict[str, Any]:
         injected = self._index_source
         if injected is not None:
@@ -1169,6 +1349,9 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                     mode=req_mode,
                     tickers=tickers_raw,
                     source=self._market_source if req_mode == "market" else None,
+                    benchmark_source=(
+                        self._get_equity_benchmark_source() if req_mode in ("demo", "market") else None
+                    ),
                     local_bundle=self._local_bundle,
                     fund_mapping=self._fund_mapping,
                 )
