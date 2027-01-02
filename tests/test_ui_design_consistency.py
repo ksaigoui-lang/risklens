@@ -43,10 +43,10 @@ def test_theme_css_enforces_palette_tabular_nums_fact_assumption_and_44px_mobile
     assert "text/css" in ct
 
     for token in (
-        "--rl-bg: #faf9fd",
-        "--rl-muted: #5f5c73",
-        "--rl-accent: #6d5ce7",
-        "--rl-assump-border: #d97706",
+        "--rl-bg: #070908",
+        "--rl-muted: #848e87",
+        "--rl-accent: #2ec976",
+        "--rl-assump-border: #3a4a40",
         "1.5px dashed var(--rl-assump-border)",
         "--rl-radius-card: 16px",
         "--rl-radius-panel: 10px",
