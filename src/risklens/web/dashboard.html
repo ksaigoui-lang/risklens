@@ -2503,7 +2503,15 @@
         if (!list.length) return;
         const periodLabel = (payload && Number(payload.sparkline_days) > 0 ? Number(payload.sparkline_days) : 30) + "D";
         const idxEn = { sp500: "S&P 500", nasdaq: "NASDAQ", nikkei: "Nikkei 225", topix: "TOPIX" };
-        const reasonEn = { "Yahoo未提供": "Yahoo N/A", "yfinance未導入": "yfinance N/A", "通信失敗": "Network error", "通信タイムアウト": "Timeout", "データ不足": "Insufficient data" };
+        const reasonEn = {
+          "Yahoo未提供": "Yahoo N/A",
+          "yfinance未導入": "yfinance N/A",
+          "未導入": "Not installed",
+          "通信失敗": "Network error",
+          "通信タイムアウト": "Timeout",
+          "データ不足": "Insufficient data",
+          "形式変更": "Format changed",
+        };
         host.innerHTML = list.map((item) => {
           const dispLabel = idxEn[item.key] || item.label;
           if (!item.available || item.last_close === null || item.last_close === undefined) {
@@ -2528,6 +2536,13 @@
           });
           const chgStr = fmtPct(item.change_pct, true, 2);
           const chgCls = signClass(item.change_pct);
+          const sparkSvg = buildIndexSparkSvg(item.sparkline, item.change_pct);
+          const dateLabel = sparkSvg ? periodLabel : (item.as_of ? String(item.as_of).slice(5) : "1D");
+          const sparkInner = sparkSvg || (
+            '<span class="index-spark-empty">' +
+              esc(item.source === "jpx" ? "JPX official" : "Daily close") +
+            "</span>"
+          );
           return (
             '<article class="index-cell" data-index-key="' + esc(item.key) + '">' +
               '<div class="index-cell-head">' +
@@ -2536,9 +2551,9 @@
               "</div>" +
               '<div class="index-price-row">' +
                 '<span class="index-price">' + esc(closeStr) + "</span>" +
-                '<span class="index-date">' + esc(periodLabel) + "</span>" +
+                '<span class="index-date">' + esc(dateLabel) + "</span>" +
               "</div>" +
-              '<div class="index-spark" aria-hidden="true">' + buildIndexSparkSvg(item.sparkline, item.change_pct) + "</div>" +
+              '<div class="index-spark" aria-hidden="true">' + sparkInner + "</div>" +
             "</article>"
           );
         }).join("");

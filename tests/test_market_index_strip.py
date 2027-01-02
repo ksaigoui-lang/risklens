@@ -11,6 +11,8 @@ import pandas as pd
 import pytest
 
 from risklens.dashboard_server import build_market_index_strip, create_dashboard_server
+from risklens.jpx import JpxTopixQuote
+from risklens.market_indices import SameDayIndexCache
 
 
 class _StubIndexSource:
@@ -121,6 +123,65 @@ def test_dashboard_server_market_indices_endpoint_and_html_mobile_2col_rules() -
         assert strip_html.index("S&amp;P 500") < strip_html.index("NASDAQ") < strip_html.index("Nikkei 225") < strip_html.index("TOPIX")
         assert "linear-gradient" not in html
         assert "backdrop-filter" not in html
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=3)
+
+
+def test_dashboard_server_wires_jpx_topix_and_same_day_index_cache() -> None:
+    """GET /api/market-indices が market_indices.fetch_market_index_strip + SameDayIndexCache 経由で JPX TOPIX を返しキャッシュすること。"""
+    src = _StubIndexSource(fail_symbols={"^TOPX"})
+    calls = {"topix": 0}
+
+    def _stub_jpx_topix() -> JpxTopixQuote:
+        calls["topix"] += 1
+        return JpxTopixQuote(
+            available=True,
+            symbol="TOPIX",
+            market_name="TOPIX",
+            last_close=2780.5,
+            change_points=23.5,
+            change_pct=0.0085237577,
+            change_pct_points=0.85,
+            fetched_at="2026-12-25T15:30:00+09:00",
+        )
+
+    server = create_dashboard_server(
+        host="127.0.0.1",
+        port=0,
+        index_source=src,
+        topix_fetcher=_stub_jpx_topix,
+        holdings_store_path=None,
+    )
+    assert isinstance(server._index_strip_cache, SameDayIndexCache)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{port}"
+    try:
+        with urllib.request.urlopen(f"{base}/api/market-indices", timeout=5) as resp:
+            assert resp.status == 200
+            first = json.loads(resp.read().decode("utf-8"))
+        with urllib.request.urlopen(f"{base}/api/market-indices", timeout=5) as resp:
+            assert resp.status == 200
+            second = json.loads(resp.read().decode("utf-8"))
+
+        assert first["cache_hit"] is False
+        assert second["cache_hit"] is True
+        assert calls["topix"] == 1
+
+        by_key = {x["key"]: x for x in first["indices"]}
+        topix = by_key["topix"]
+        assert topix["available"] is True
+        assert topix["source"] == "jpx"
+        assert topix["last_close"] == pytest.approx(2780.5)
+        assert topix["change_pct"] == pytest.approx(0.0085237577)
+        assert topix["sparkline"] == []
+
+        for key in ("sp500", "nasdaq", "nikkei"):
+            assert by_key[key]["available"] is True
+            assert len(by_key[key]["sparkline"]) == 30
     finally:
         server.shutdown()
         server.server_close()
